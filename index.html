@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="he">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Afternoon</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div id="app">
+
+  <!-- Screen: child selection -->
+  <section class="screen active" data-screen="child-select">
+    <div class="app-header"><div class="app-title">Afternoon</div></div>
+    <div class="screen-title">בחירת ילד/ה</div>
+    <div id="child-list" class="child-list"></div>
+    <div class="add-child-form">
+      <div class="field-label">שם</div>
+      <input type="text" id="new-child-name" placeholder="שם הילד/ה" />
+      <div class="field-label">גיל (בחודשים)</div>
+      <input type="number" id="new-child-age" placeholder="לדוגמה: 42" min="0" max="216" />
+      <button class="btn btn-primary" id="add-child-btn">הוספת ילד/ה</button>
+    </div>
+  </section>
+
+  <!-- Screen: daily plan (time available + world choice), asked once per app entry -->
+  <section class="screen" data-screen="day-plan">
+    <div class="app-header"><div class="app-title">Afternoon</div></div>
+    <div class="screen-title" id="day-plan-title"></div>
+    <div id="day-plan-options"></div>
+  </section>
+
+  <!-- Screen: home / world selection -->
+  <section class="screen" data-screen="home">
+    <div class="app-header"><div class="app-title">Afternoon</div></div>
+    <button class="back-button" data-nav="child-select">&#8594; החלפת ילד/ה</button>
+    <div class="screen-title" id="home-child-name"></div>
+    <div id="world-list" class="world-list"></div>
+  </section>
+
+  <!-- Screen: mapping questionnaire -->
+  <section class="screen" data-screen="mapping">
+    <button class="back-button" data-nav="home">&#8594; חזרה</button>
+    <div class="mapping-progress" id="mapping-progress"></div>
+    <div class="screen-title" id="mapping-ability-name"></div>
+    <div class="mapping-question-text" id="mapping-question-text"></div>
+    <div class="screen-subtitle">בחר/י את המשפט שהכי מתאר את הילד/ה</div>
+    <div id="mapping-answers"></div>
+  </section>
+
+  <!-- Screen: world journey map -->
+  <section class="screen" data-screen="world">
+    <button class="back-button" data-nav="home">&#8594; חזרה לעולמות</button>
+    <div class="screen-title" id="world-screen-name"></div>
+    <div class="world-progress-wrap">
+      <div class="progress-bar-track"><div class="progress-bar-fill" id="world-progress-fill"></div></div>
+      <div class="progress-pct" id="world-progress-pct"></div>
+    </div>
+    <div class="journey-path" id="journey-path"></div>
+  </section>
+
+  <!-- Screen: activity / levels -->
+  <section class="screen" data-screen="activity">
+    <button class="back-button" data-nav="world">&#8594; חזרה למסלול</button>
+    <div class="screen-title" id="activity-ability-name"></div>
+    <div class="ability-progress-wrap">
+      <div class="progress-bar-track"><div class="progress-bar-fill" id="ability-progress-fill"></div></div>
+      <div class="progress-pct" id="ability-progress-pct"></div>
+    </div>
+    <div class="game-card" id="game-card"></div>
+    <div class="level-list" id="level-list"></div>
+    <button class="btn btn-primary did-it-btn" id="did-it-btn">עשינו!</button>
+  </section>
+
+  <!-- Screen: badges -->
+  <section class="screen" data-screen="badges">
+    <button class="back-button" data-nav="home">&#8594; חזרה</button>
+    <div class="screen-title">התגים שלי</div>
+    <div class="badge-grid" id="badge-grid"></div>
+  </section>
+
+  <div class="bottom-nav" id="bottom-nav" style="display:none;">
+    <button class="btn btn-secondary" data-nav="home">עולמות</button>
+    <button class="btn btn-secondary" data-nav="badges">התגים שלי</button>
+  </div>
+
+</div>
+<script src="app.js"></script>
+</body>
+</html>

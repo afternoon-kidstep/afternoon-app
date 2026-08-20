@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(lsof -ti:8420 -sTCP:LISTEN)",
+      "Bash(xargs -r kill)",
+      "Bash(grep -E \"^\\(stump_round|tree_pineTallA|tree_oak\\\\.|tree_default\\\\.|tree_pineRoundB|mushroom_red\\\\.|flower_yellowA|flower_purpleA|grass\\\\.|platform_grass\\)\\\\.png$\")",
+      "Bash(python3 *)",
+      "Bash(pip install *)"
+    ]
+  }
+}
