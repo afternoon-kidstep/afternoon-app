@@ -9,10 +9,12 @@
   --color-text: #4a3f35;
   --color-text-muted: #8c8272;
   --color-locked: #d8d2c4;
+  --color-locked-dark: #bcb4a1;
   --color-locked-text: #a89f8e;
   --color-border: #e8e0d2;
   --radius: 14px;
   --shadow: 0 2px 0 rgba(0, 0, 0, 0.08);
+  --font-display: "Rubik", "Segoe UI", Tahoma, Arial, sans-serif;
 }
 
 * {
@@ -26,7 +28,7 @@ body {
 
 body {
   margin: 0;
-  font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+  font-family: var(--font-display);
   background: var(--color-bg);
   color: var(--color-text);
   direction: rtl;
@@ -58,17 +60,18 @@ body {
 }
 
 .app-title {
-  font-size: 24px;
-  font-weight: 800;
+  font-size: 26px;
+  font-weight: 900;
   color: var(--color-primary-dark);
-  letter-spacing: 0.5px;
+  letter-spacing: 0.3px;
 }
 
 .screen-title {
-  font-size: 20px;
-  font-weight: 700;
+  font-size: 22px;
+  font-weight: 800;
   margin: 8px 0 16px;
   text-align: center;
+  letter-spacing: 0.2px;
 }
 
 .screen-subtitle {
@@ -250,8 +253,9 @@ body {
 }
 
 .world-name {
-  font-weight: 700;
-  font-size: 17px;
+  font-weight: 800;
+  font-size: 18px;
+  letter-spacing: 0.1px;
 }
 
 .world-desc {
@@ -350,107 +354,183 @@ body {
 }
 
 /* Journey map (world screen) */
-.world-progress-wrap {
-  margin-bottom: 24px;
+.world-banner {
+  background: linear-gradient(135deg, var(--color-secondary) 0%, var(--color-secondary-dark) 100%);
+  border-radius: var(--radius);
+  padding: 14px 18px;
+  margin-bottom: 12px;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.1);
+}
+
+.world-banner-name {
+  font-size: 19px;
+  font-weight: 900;
+  color: #fff;
+  margin-bottom: 10px;
+  letter-spacing: 0.2px;
+}
+
+.world-banner .world-progress-wrap .progress-bar-track {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.world-banner .world-progress-wrap .progress-bar-fill {
+  background: #fff;
+}
+
+.world-banner .world-progress-wrap .progress-pct {
+  color: rgba(255, 255, 255, 0.9);
+  font-weight: 700;
 }
 
 .journey-path {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 20px 0 40px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  row-gap: 22px;
+  column-gap: 4px;
+  align-items: start;
+  padding: 22px 10px 26px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 70% 45% at 18% 8%, rgba(129, 178, 154, 0.35), transparent 60%),
+    radial-gradient(ellipse 60% 40% at 85% 92%, rgba(224, 122, 95, 0.14), transparent 60%),
+    linear-gradient(180deg, #f2f7ee 0%, #eaf1e3 100%);
 }
 
 .station-wrap {
   position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
-.station-btn {
-  width: 74px;
-  height: 74px;
-  border-radius: 50%;
-  border: none;
-  border-bottom: 6px solid rgba(0, 0, 0, 0.15);
-  font-size: 26px;
-  font-weight: 800;
-  cursor: pointer;
-  color: #fff;
+.journey-trail {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.trail-segment {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.trail-segment-completed {
+  stroke: var(--color-secondary-dark);
+  stroke-width: 2.25;
+  stroke-dasharray: 0.5 8;
+  opacity: 0.5;
+}
+
+.trail-segment-active {
+  stroke: var(--color-primary);
+  stroke-width: 2.25;
+  stroke-dasharray: 0.5 8;
+  opacity: 0.6;
+}
+
+.trail-segment-locked {
+  stroke: var(--color-locked-dark);
+  stroke-width: 2;
+  stroke-dasharray: 0.5 8;
+  opacity: 0.4;
+}
+
+.station-node {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
+.station-shadow {
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 40px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(74, 63, 53, 0.14);
+  filter: blur(1px);
+}
+
+.station-btn {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  border: none;
+  border-bottom: 5px solid transparent;
+  cursor: pointer;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  transition: transform 0.08s ease;
+}
+
+.station-btn:active:not(.state-locked) {
+  transform: translateY(3px);
+  border-bottom-width: 2px;
+}
+
+.station-btn svg {
+  width: 24px;
+  height: 24px;
+}
+
 .station-btn.state-active {
   background: var(--color-primary);
+  border-bottom-color: var(--color-primary-dark);
+  animation: station-pulse 2.4s ease-in-out infinite;
 }
 
 .station-btn.state-completed {
   background: var(--color-secondary);
+  border-bottom-color: var(--color-secondary-dark);
 }
 
 .station-btn.state-locked {
   background: var(--color-locked);
   color: var(--color-locked-text);
+  border-bottom-color: var(--color-locked-dark);
   cursor: default;
-  border-bottom-color: rgba(0, 0, 0, 0.05);
+}
+
+@keyframes station-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(224, 122, 95, 0.4); }
+  50% { box-shadow: 0 0 0 8px rgba(224, 122, 95, 0); }
+}
+
+.station-info {
+  width: 128px;
+  margin-top: 8px;
+  text-align: center;
 }
 
 .station-label {
-  position: absolute;
-  top: 82px;
-  width: 130px;
-  right: -28px;
-  text-align: center;
-  font-size: 12px;
-  color: var(--color-text-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--color-text);
+  line-height: 1.3;
 }
 
-/* Forest theme (Stage 2, gross-motor world) */
-.journey-path.theme-forest {
-  background: linear-gradient(180deg, #eef4e6 0%, #e6f0dc 100%);
-  border: 2px solid var(--color-border);
-  border-radius: var(--radius);
-  padding-left: 20px;
-  padding-right: 20px;
-  overflow: hidden;
-}
-
-.forest-prop {
-  position: absolute;
-  pointer-events: none;
-  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.15));
-  z-index: 0;
-}
-
-.station-pedestal {
-  position: absolute;
-  bottom: -8px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 42px;
-  pointer-events: none;
-  z-index: 0;
-}
-
-.station-wrap {
-  z-index: 1;
-}
-
-.station-btn.theme-forest {
-  box-shadow: 0 0 0 4px transparent;
-}
-
-.station-btn.theme-forest.state-active {
-  box-shadow: 0 0 0 4px var(--color-primary);
-}
-
-.station-btn.theme-forest.state-completed {
-  box-shadow: 0 0 0 4px var(--color-secondary);
-}
-
-.station-btn.theme-forest.state-locked {
-  box-shadow: 0 0 0 4px var(--color-locked);
+.station-status-link {
+  display: inline-block;
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--color-secondary-dark);
+  text-decoration: underline;
+  cursor: pointer;
+  background: none;
+  border: none;
+  padding: 0;
 }
 
 /* Activity screen */
@@ -475,6 +555,246 @@ body {
 .game-card-howto {
   font-size: 14px;
   line-height: 1.5;
+}
+
+/* Focused play screen */
+.play-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.play-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-locked);
+}
+
+.play-dot.state-completed {
+  background: var(--color-secondary);
+}
+
+.play-dot.state-active {
+  background: var(--color-primary);
+  width: 13px;
+  height: 13px;
+}
+
+.play-card {
+  background: var(--color-accent);
+  border-radius: var(--radius);
+  padding: 24px 20px;
+  text-align: center;
+  margin-bottom: 20px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.play-anim-wrap {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+
+.play-text-block {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+}
+
+.scene {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.scene [class] {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* THROW: ball knocks over a cluster of pins */
+.scene-throw .ball {
+  animation: throw-ball-move 2.4s cubic-bezier(0.55, 0, 0.2, 1) infinite;
+}
+@keyframes throw-ball-move {
+  0% { transform: translate(16px, 98px); opacity: 1; }
+  55% { transform: translate(116px, 90px); opacity: 1; }
+  70% { transform: translate(144px, 84px); opacity: 1; }
+  78%, 100% { transform: translate(144px, 84px); opacity: 0; }
+}
+.scene-throw .pin { transform-origin: 50% 100%; }
+.scene-throw .pin-1 { animation: pin-fall 2.4s ease-in-out infinite; }
+.scene-throw .pin-2 { animation: pin-fall 2.4s ease-in-out infinite 0.05s; }
+.scene-throw .pin-3 { animation: pin-fall-rev 2.4s ease-in-out infinite 0.03s; }
+@keyframes pin-fall {
+  0%, 53% { transform: rotate(0deg) translateY(0); opacity: 1; }
+  62% { transform: rotate(85deg) translateY(4px); opacity: 1; }
+  80% { transform: rotate(85deg) translateY(4px); opacity: 0.35; }
+  92%, 100% { transform: rotate(0deg) translateY(0); opacity: 1; }
+}
+@keyframes pin-fall-rev {
+  0%, 53% { transform: rotate(0deg) translateY(0); opacity: 1; }
+  62% { transform: rotate(-85deg) translateY(4px); opacity: 1; }
+  80% { transform: rotate(-85deg) translateY(4px); opacity: 0.35; }
+  92%, 100% { transform: rotate(0deg) translateY(0); opacity: 1; }
+}
+
+/* JUMP: frog hops across lily pads */
+.scene-jump .frog {
+  animation: frog-hop 2.6s ease-in-out infinite;
+}
+@keyframes frog-hop {
+  0% { transform: translate(18px, 112px) scale(1, 1); }
+  6% { transform: translate(18px, 112px) scale(1.15, 0.8); }
+  16% { transform: translate(49px, 56px) scale(0.9, 1.1); }
+  27% { transform: translate(80px, 112px) scale(1.15, 0.8); }
+  33% { transform: translate(80px, 112px) scale(1, 1); }
+  39% { transform: translate(80px, 112px) scale(1.15, 0.8); }
+  49% { transform: translate(111px, 56px) scale(0.9, 1.1); }
+  60% { transform: translate(142px, 112px) scale(1.15, 0.8); }
+  66% { transform: translate(142px, 112px) scale(1, 1); }
+  72% { transform: translate(142px, 112px) scale(1.15, 0.8); }
+  84% { transform: translate(80px, 40px) scale(0.85, 1.15); }
+  94% { transform: translate(18px, 112px) scale(1.15, 0.8); }
+  100% { transform: translate(18px, 112px) scale(1, 1); }
+}
+.scene-jump .lilypad { transform-origin: 50% 50%; }
+.scene-jump .lilypad-1 { animation: pad-press 2.6s ease-in-out infinite; }
+.scene-jump .lilypad-2 { animation: pad-press 2.6s ease-in-out infinite 0.33s; }
+.scene-jump .lilypad-3 { animation: pad-press 2.6s ease-in-out infinite 0.66s; }
+@keyframes pad-press {
+  0%, 96%, 100% { transform: scale(1); }
+  99% { transform: scale(0.85, 0.7); }
+}
+
+/* BALANCE: bird sways on one leg */
+.scene-balance .bird {
+  transform-origin: 50% 100%;
+  animation: bird-sway 2.6s ease-in-out infinite;
+}
+@keyframes bird-sway {
+  0%, 100% { transform: rotate(-7deg); }
+  50% { transform: rotate(7deg); }
+}
+
+/* CLIMB/WALK: figure walks back and forth along a path */
+.scene-climb .walker {
+  animation: walker-move 1.8s ease-in-out infinite alternate;
+}
+@keyframes walker-move {
+  0% { transform: translate(25px, 100px); }
+  100% { transform: translate(135px, 100px); }
+}
+.scene-climb .leg { transform-origin: 50% 0%; }
+.scene-climb .leg-a { animation: leg-swing-a 0.4s ease-in-out infinite alternate; }
+.scene-climb .leg-b { animation: leg-swing-b 0.4s ease-in-out infinite alternate; }
+@keyframes leg-swing-a {
+  0% { transform: rotate(-18deg); }
+  100% { transform: rotate(18deg); }
+}
+@keyframes leg-swing-b {
+  0% { transform: rotate(18deg); }
+  100% { transform: rotate(-18deg); }
+}
+
+/* CATCH: ball falls and gets caught in a basket */
+.scene-catch .ball {
+  animation: catch-ball-fall 1.8s cubic-bezier(0.5, 0, 0.75, 0) infinite;
+}
+@keyframes catch-ball-fall {
+  0% { transform: translateY(0) scale(1); opacity: 1; }
+  70% { transform: translateY(78px) scale(1); opacity: 1; }
+  82% { transform: translateY(86px) scale(0.6); opacity: 0.6; }
+  90%, 100% { transform: translateY(86px) scale(0.2); opacity: 0; }
+}
+.scene-catch .basket {
+  transform-origin: 50% 100%;
+  animation: basket-catch 1.8s ease-in-out infinite;
+}
+@keyframes basket-catch {
+  0%, 78% { transform: scaleY(1); }
+  84% { transform: scaleY(0.8); }
+  92%, 100% { transform: scaleY(1); }
+}
+
+.play-game-name {
+  font-weight: 900;
+  font-size: 25px;
+  color: var(--color-primary-dark);
+  margin-bottom: 10px;
+  letter-spacing: 0.2px;
+}
+
+.play-game-howto {
+  font-size: 15.5px;
+  line-height: 1.65;
+  font-weight: 500;
+}
+
+.play-status-tag {
+  text-align: center;
+  font-size: 12px;
+  color: var(--color-text-muted);
+  margin-bottom: 12px;
+}
+
+/* Today's plan summary */
+.day-summary-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.day-summary-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  background: var(--color-surface);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+}
+
+.day-summary-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-primary-dark);
+  font-weight: 900;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.day-summary-text {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+.world-map-link {
+  text-align: center;
+  font-size: 12px;
+  color: var(--color-secondary-dark);
+  text-decoration: underline;
+  cursor: pointer;
+  margin-top: -4px;
+  margin-bottom: 4px;
 }
 
 .level-list {

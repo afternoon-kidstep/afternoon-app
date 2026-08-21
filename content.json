@@ -58,6 +58,7 @@
               ],
               "source": "איתורן (מסמך 1)",
               "game": {
+                "category": "jump",
                 "source": "בהשראת Lily Pad Hop – NAPA Center / The Realistic Mama",
                 "variants": [
                   {
@@ -123,6 +124,7 @@
               ],
               "source": "איתורן (מסמך 1)",
               "game": {
+                "category": "throw",
                 "source": "בהשראת Bowling for Preschoolers",
                 "variants": [
                   {
@@ -188,6 +190,7 @@
               ],
               "source": "איתורן (מסמך 1)",
               "game": {
+                "category": "balance",
                 "source": "בהשראת Flamingo Freeze Dance – The OT Toolbox",
                 "variants": [
                   {
@@ -253,6 +256,7 @@
               ],
               "source": "CDC",
               "game": {
+                "category": "climb",
                 "source": "עיבוד עצמי בהשראת משחקי אוצר מדורגים",
                 "variants": [
                   {
@@ -318,6 +322,7 @@
               ],
               "source": "ספרות קלינית (NSPT, Melanie Massey PT) - התייעצות אמא",
               "game": {
+                "category": "catch",
                 "source": "בהשראת Balloon Volleyball – Early Impact Learning / OT Toolbox",
                 "variants": [
                   {
@@ -383,6 +388,7 @@
               ],
               "source": "איתורן (מסמך 2, חדש)",
               "game": {
+                "category": "climb",
                 "source": "עיבוד עצמי בהשראת מסלולי מכשולים לקצות אצבעות",
                 "variants": [
                   {
@@ -448,6 +454,7 @@
               ],
               "source": "איתורן (מסמך 2, חדש)",
               "game": {
+                "category": "climb",
                 "source": "עיבוד עצמי בהשראת משחקי תפקידים תנועתיים",
                 "variants": [
                   {
@@ -513,6 +520,7 @@
               ],
               "source": "איתורן (מסמך 2, חדש)",
               "game": {
+                "category": "catch",
                 "source": "עיבוד עצמי בהשראת משחקי איסוף רצפה",
                 "variants": [
                   {
@@ -583,6 +591,7 @@
               ],
               "source": "איתורן (מסמך 1)",
               "game": {
+                "category": "jump",
                 "source": "בהשראת Lily Pad Hop",
                 "variants": [
                   {
@@ -648,6 +657,7 @@
               ],
               "source": "איתורן (מסמך 1)",
               "game": {
+                "category": "throw",
                 "source": "בהשראת Bowling for Preschoolers",
                 "variants": [
                   {
@@ -713,6 +723,7 @@
               ],
               "source": "איתורן (מסמך 1)",
               "game": {
+                "category": "balance",
                 "source": "בהשראת Statue/Freeze Games לאיזון",
                 "variants": [
                   {
@@ -778,6 +789,7 @@
               ],
               "source": "CDC",
               "game": {
+                "category": "climb",
                 "source": "עיבוד עצמי בהשראת Obstacle Course Tricycle Race",
                 "variants": [
                   {
@@ -843,6 +855,7 @@
               ],
               "source": "CDC",
               "game": {
+                "category": "catch",
                 "source": "עיבוד עצמי בהשראת Bounce and Catch games",
                 "variants": [
                   {
@@ -908,6 +921,7 @@
               ],
               "source": "איתורן (מסמך 2, חדש)",
               "game": {
+                "category": "climb",
                 "source": "בהשראת Mini Ninja Warrior Obstacle Course – OT Toolbox / NAPA Center",
                 "variants": [
                   {
@@ -973,6 +987,7 @@
               ],
               "source": "איתורן (מסמך 2, חדש)",
               "game": {
+                "category": "throw",
                 "source": "בהשראת Target Toss / Monster Smash Games – Tools to Grow",
                 "variants": [
                   {
@@ -1038,6 +1053,7 @@
               ],
               "source": "איתורן (מסמך 2, חדש)",
               "game": {
+                "category": "climb",
                 "source": "בהשראת Laser Maze - משחק מסיבות/OT נפוץ",
                 "variants": [
                   {

@@ -4,6 +4,9 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Afternoon</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -48,18 +51,52 @@
     <div id="mapping-answers"></div>
   </section>
 
-  <!-- Screen: world journey map -->
+  <!-- Screen: world journey map (secondary browse/status view, reached via an explicit link) -->
   <section class="screen" data-screen="world">
     <button class="back-button" data-nav="home">&#8594; חזרה לעולמות</button>
-    <div class="screen-title" id="world-screen-name"></div>
-    <div class="world-progress-wrap">
-      <div class="progress-bar-track"><div class="progress-bar-fill" id="world-progress-fill"></div></div>
-      <div class="progress-pct" id="world-progress-pct"></div>
+    <div class="world-banner">
+      <div class="world-banner-name" id="world-screen-name"></div>
+      <div class="world-progress-wrap">
+        <div class="progress-bar-track"><div class="progress-bar-fill" id="world-progress-fill"></div></div>
+        <div class="progress-pct" id="world-progress-pct"></div>
+      </div>
     </div>
     <div class="journey-path" id="journey-path"></div>
   </section>
 
-  <!-- Screen: activity / levels -->
+  <!-- Screen: today's plan summary (shown once before the day's play cards) -->
+  <section class="screen" data-screen="day-summary">
+    <div class="app-header"><div class="app-title">Afternoon</div></div>
+    <div class="screen-title">ההפתעה שלך להיום! 🎁</div>
+    <div id="day-summary-list" class="day-summary-list"></div>
+    <button class="btn btn-primary" id="day-summary-start-btn">בואו נתחיל!</button>
+  </section>
+
+  <!-- Screen: focused play mode (default way to actually play a station) -->
+  <section class="screen" data-screen="play">
+    <button class="back-button" data-nav="world">&#8594; חזרה למסלול</button>
+    <div class="screen-title" id="play-ability-name"></div>
+    <div class="play-dots" id="play-dots"></div>
+    <div class="play-card">
+      <div class="play-anim-wrap" id="play-anim-wrap"></div>
+      <div class="play-text-block">
+        <div class="play-game-name" id="play-game-name"></div>
+        <div class="play-game-howto" id="play-game-howto"></div>
+      </div>
+    </div>
+    <div class="play-status-tag" id="play-status-tag"></div>
+    <button class="btn btn-primary did-it-btn" id="play-did-it-btn">עשינו!</button>
+  </section>
+
+  <!-- Screen: end of today's session -->
+  <section class="screen" data-screen="day-complete">
+    <div class="app-header"><div class="app-title">Afternoon</div></div>
+    <div class="screen-title">כל הכבוד! 🎉</div>
+    <div class="screen-subtitle">סיימתם את התכנית להיום. נתראה מחר!</div>
+    <button class="btn btn-primary" data-nav="home">חזרה הביתה</button>
+  </section>
+
+  <!-- Screen: activity / levels (status check-in - reached only directly from a station on the map) -->
   <section class="screen" data-screen="activity">
     <button class="back-button" data-nav="world">&#8594; חזרה למסלול</button>
     <div class="screen-title" id="activity-ability-name"></div>
