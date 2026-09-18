@@ -125,11 +125,18 @@ function navigateTo(screenName) {
 function renderChildSelect() {
   const list = document.getElementById("child-list");
   list.innerHTML = "";
+  const form = document.getElementById("add-child-form");
+  const toggleBtn = document.getElementById("add-child-toggle-btn");
   if (state.children.length === 0) {
     const empty = document.createElement("div");
     empty.className = "empty-state";
     empty.textContent = "עוד לא נוספו ילדים. הוסיפו ילד/ה כדי להתחיל.";
     list.appendChild(empty);
+    form.style.display = "flex";
+    toggleBtn.style.display = "none";
+  } else {
+    form.style.display = "none";
+    toggleBtn.style.display = "block";
   }
   state.children.forEach((child) => {
     const card = document.createElement("div");
@@ -393,6 +400,9 @@ function renderMapping() {
   const ability = abilities[step];
 
   document.getElementById("mapping-progress").textContent = `שאלה ${step + 1} מתוך ${abilities.length}`;
+  document.getElementById("mapping-progress-fill").style.width = `${((step + 1) / abilities.length) * 100}%`;
+  const mappingCategory = (ability.game && ability.game.category) || "jump";
+  document.getElementById("mapping-scene-wrap").innerHTML = SCENE_MARKUP[mappingCategory] || SCENE_MARKUP.jump;
   document.getElementById("mapping-ability-name").textContent = ability.name;
   document.getElementById("mapping-question-text").textContent = ability.question.text;
 
@@ -853,6 +863,10 @@ function wireStaticEvents() {
     el.addEventListener("click", () => navigateTo(el.dataset.nav));
   });
   document.getElementById("add-child-btn").addEventListener("click", addChild);
+  document.getElementById("add-child-toggle-btn").addEventListener("click", () => {
+    document.getElementById("add-child-form").style.display = "flex";
+    document.getElementById("add-child-toggle-btn").style.display = "none";
+  });
   document.getElementById("did-it-btn").addEventListener("click", handleDidIt);
   document.getElementById("play-did-it-btn").addEventListener("click", handlePlayDidIt);
   document.getElementById("day-summary-start-btn").addEventListener("click", () => {

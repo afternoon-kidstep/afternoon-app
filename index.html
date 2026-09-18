@@ -15,9 +15,18 @@
   <!-- Screen: child selection -->
   <section class="screen active" data-screen="child-select">
     <div class="app-header"><div class="app-title">Afternoon</div></div>
+    <div class="welcome-hero">
+      <div class="welcome-tagline">ליווי צעד-אחר-צעד בהתפתחות הילד/ה שלכם</div>
+      <div class="welcome-desc">
+        Afternoon עוזרת לכם לזהות איפה הילד/ה נמצא/ת מבחינה התפתחותית, ולהציע כל
+        יום פעילויות משחקיות קצרות, בהתאמה אישית לגיל ולרמה — כדי לתרגל ביחד
+        ולראות התקדמות אמיתית לאורך זמן.
+      </div>
+    </div>
     <div class="screen-title">בחירת ילד/ה</div>
     <div id="child-list" class="child-list"></div>
-    <div class="add-child-form">
+    <button class="btn btn-secondary add-child-toggle-btn" id="add-child-toggle-btn">+ הוספת ילד/ה</button>
+    <div class="add-child-form" id="add-child-form" style="display:none;">
       <div class="field-label">שם</div>
       <input type="text" id="new-child-name" placeholder="שם הילד/ה" />
       <div class="field-label">גיל (בחודשים)</div>
@@ -44,7 +53,11 @@
   <!-- Screen: mapping questionnaire -->
   <section class="screen" data-screen="mapping">
     <button class="back-button" data-nav="home">&#8594; חזרה</button>
-    <div class="mapping-progress" id="mapping-progress"></div>
+    <div class="mapping-progress-wrap">
+      <div class="progress-bar-track"><div class="progress-bar-fill" id="mapping-progress-fill"></div></div>
+      <div class="mapping-progress" id="mapping-progress"></div>
+    </div>
+    <div class="mapping-scene-wrap" id="mapping-scene-wrap"></div>
     <div class="screen-title" id="mapping-ability-name"></div>
     <div class="mapping-question-text" id="mapping-question-text"></div>
     <div class="screen-subtitle">בחר/י את המשפט שהכי מתאר את הילד/ה</div>
