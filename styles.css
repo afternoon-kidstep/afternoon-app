@@ -142,18 +142,31 @@ body {
 
 /* Welcome hero (child-select screen intro) */
 .welcome-hero {
-  background: var(--color-accent);
   border-radius: var(--radius);
-  padding: 18px 18px 20px;
+  overflow: hidden;
   margin-bottom: 22px;
+  box-shadow: var(--shadow);
+}
+
+.welcome-photo {
+  height: 168px;
+  background-image: url("assets/photos/welcome-family.jpg");
+  background-size: cover;
+  background-position: center 35%;
+}
+
+.welcome-text {
+  background: var(--color-accent);
+  padding: 18px 18px 20px;
   text-align: center;
 }
 
 .welcome-tagline {
-  font-size: 17px;
+  font-size: 19px;
   font-weight: 800;
   color: var(--color-primary-dark);
   margin-bottom: 8px;
+  letter-spacing: 0.1px;
 }
 
 .welcome-desc {
