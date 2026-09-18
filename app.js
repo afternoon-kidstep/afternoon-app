@@ -189,11 +189,15 @@ function addChild() {
   const name = nameInput.value.trim();
   const ageMonths = ageInput.value.trim();
   if (!name || !ageMonths) return;
-  state.children.push({ id: generateId("c"), name, ageMonths: Number(ageMonths), avatar: selectedAvatar });
+  const child = { id: generateId("c"), name, ageMonths: Number(ageMonths), avatar: selectedAvatar };
+  state.children.push(child);
+  state.activeChildId = child.id;
   saveState();
   nameInput.value = "";
   ageInput.value = "";
-  renderChildSelect();
+  dayPlanStep = 0;
+  dayPlanAnswers = { timeAvailable: null, worldChoice: null };
+  navigateTo("day-plan");
 }
 
 // ---------- daily plan (time available + world choice) ----------
