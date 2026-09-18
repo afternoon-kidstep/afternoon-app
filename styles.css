@@ -682,34 +682,43 @@ body {
   transform-origin: center;
 }
 
-/* THROW: ball knocks over a cluster of pins */
+/* THROW: ball knocks over an arrangement of cups (row/circle/square,
+   whichever the current variant calls for - see buildThrowScene in app.js) */
 .scene-throw .ball {
   animation: throw-ball-move 2.4s cubic-bezier(0.55, 0, 0.2, 1) infinite;
 }
+.scene-throw .ball-trail {
+  animation: throw-ball-trail 2.4s cubic-bezier(0.55, 0, 0.2, 1) infinite;
+  animation-delay: var(--trail-delay, 0s);
+}
 @keyframes throw-ball-move {
-  0% { transform: translate(16px, 98px); opacity: 1; }
-  55% { transform: translate(116px, 90px); opacity: 1; }
-  70% { transform: translate(144px, 84px); opacity: 1; }
-  78%, 100% { transform: translate(144px, 84px); opacity: 0; }
+  0% { transform: translate(14px, 100px); opacity: 1; }
+  55% { transform: translate(100px, 102px); opacity: 1; }
+  72% { transform: translate(118px, 100px); opacity: 1; }
+  80%, 100% { transform: translate(118px, 100px); opacity: 0; }
+}
+@keyframes throw-ball-trail {
+  0% { transform: translate(14px, 100px); opacity: var(--trail-op, 0.2); }
+  55% { transform: translate(100px, 102px); opacity: var(--trail-op, 0.2); }
+  72%, 100% { transform: translate(118px, 100px); opacity: 0; }
 }
 .scene-throw .pin { transform-origin: 50% 100%; }
 .scene-throw .pin-1 { animation: pin-fall 2.4s ease-in-out infinite; }
-.scene-throw .pin-2 { animation: pin-fall 2.4s ease-in-out infinite 0.05s; }
-.scene-throw .pin-3 { animation: pin-fall-rev 2.4s ease-in-out infinite 0.03s; }
+.scene-throw .pin-2 { animation: pin-fall-rev 2.4s ease-in-out infinite; }
 @keyframes pin-fall {
-  0%, 53% { transform: rotate(0deg) translateY(0); opacity: 1; }
-  62% { transform: rotate(85deg) translateY(4px); opacity: 1; }
-  80% { transform: rotate(85deg) translateY(4px); opacity: 0.35; }
-  92%, 100% { transform: rotate(0deg) translateY(0); opacity: 1; }
+  0%, 53% { transform: translate(var(--cx), var(--cy)) rotate(0deg); opacity: 1; }
+  62% { transform: translate(var(--cx), var(--cy)) rotate(85deg); opacity: 1; }
+  80% { transform: translate(var(--cx), var(--cy)) rotate(85deg); opacity: 0.35; }
+  92%, 100% { transform: translate(var(--cx), var(--cy)) rotate(0deg); opacity: 1; }
 }
 @keyframes pin-fall-rev {
-  0%, 53% { transform: rotate(0deg) translateY(0); opacity: 1; }
-  62% { transform: rotate(-85deg) translateY(4px); opacity: 1; }
-  80% { transform: rotate(-85deg) translateY(4px); opacity: 0.35; }
-  92%, 100% { transform: rotate(0deg) translateY(0); opacity: 1; }
+  0%, 53% { transform: translate(var(--cx), var(--cy)) rotate(0deg); opacity: 1; }
+  62% { transform: translate(var(--cx), var(--cy)) rotate(-85deg); opacity: 1; }
+  80% { transform: translate(var(--cx), var(--cy)) rotate(-85deg); opacity: 0.35; }
+  92%, 100% { transform: translate(var(--cx), var(--cy)) rotate(0deg); opacity: 1; }
 }
 
-/* JUMP: frog hops across lily pads */
+/* JUMP: frog hops across lily pads, each pad rippling on landing */
 .scene-jump .frog {
   animation: frog-hop 2.6s ease-in-out infinite;
 }
@@ -736,8 +745,17 @@ body {
   0%, 96%, 100% { transform: scale(1); }
   99% { transform: scale(0.85, 0.7); }
 }
+.scene-jump .ripple { transform-origin: center; }
+.scene-jump .ripple-1 { animation: ripple-pulse 2.6s ease-in-out infinite; }
+.scene-jump .ripple-2 { animation: ripple-pulse 2.6s ease-in-out infinite 0.33s; }
+.scene-jump .ripple-3 { animation: ripple-pulse 2.6s ease-in-out infinite 0.66s; }
+@keyframes ripple-pulse {
+  0%, 95% { transform: scale(0.5); opacity: 0; }
+  97% { transform: scale(0.85); opacity: 0.7; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
 
-/* BALANCE: bird sways on one leg */
+/* BALANCE: bird sways on one leg, wing and leg add secondary motion */
 .scene-balance .bird {
   transform-origin: 50% 100%;
   animation: bird-sway 2.6s ease-in-out infinite;
@@ -746,14 +764,37 @@ body {
   0%, 100% { transform: translate(80px, 70px) rotate(-7deg); }
   50% { transform: translate(80px, 70px) rotate(7deg); }
 }
+.scene-balance .wing {
+  transform-origin: 85% 15%;
+  animation: wing-flutter 2.6s ease-in-out infinite;
+}
+@keyframes wing-flutter {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(6deg); }
+}
+.scene-balance .leg {
+  transform-origin: 50% 0%;
+  animation: leg-wobble 2.6s ease-in-out infinite;
+}
+@keyframes leg-wobble {
+  0%, 100% { transform: rotate(3deg); }
+  50% { transform: rotate(-3deg); }
+}
 
-/* CLIMB/WALK: figure walks back and forth along a path */
+/* CLIMB/WALK: figure walks back and forth along a path, arms counter-swing legs */
 .scene-climb .walker {
   animation: walker-move 1.8s ease-in-out infinite alternate;
 }
 @keyframes walker-move {
   0% { transform: translate(25px, 100px); }
   100% { transform: translate(135px, 100px); }
+}
+.scene-climb .walker-bob {
+  animation: walker-bob 0.4s ease-in-out infinite alternate;
+}
+@keyframes walker-bob {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(-3px); }
 }
 .scene-climb .leg { transform-origin: 50% 0%; }
 .scene-climb .leg-a { animation: leg-swing-a 0.4s ease-in-out infinite alternate; }
@@ -766,16 +807,37 @@ body {
   0% { transform: rotate(18deg); }
   100% { transform: rotate(-18deg); }
 }
+.scene-climb .arm { transform-origin: 50% 0%; }
+.scene-climb .arm-a { animation: arm-swing-a 0.4s ease-in-out infinite alternate; }
+.scene-climb .arm-b { animation: arm-swing-b 0.4s ease-in-out infinite alternate; }
+@keyframes arm-swing-a {
+  0% { transform: rotate(16deg); }
+  100% { transform: rotate(-16deg); }
+}
+@keyframes arm-swing-b {
+  0% { transform: rotate(-16deg); }
+  100% { transform: rotate(16deg); }
+}
 
-/* CATCH: ball falls and gets caught in a basket */
+/* CATCH: ball falls and gets caught in a basket, with a little impact burst */
 .scene-catch .ball {
   animation: catch-ball-fall 1.8s cubic-bezier(0.5, 0, 0.75, 0) infinite;
+}
+.scene-catch .ball-trail {
+  animation: catch-ball-trail-fall 1.8s cubic-bezier(0.5, 0, 0.75, 0) infinite;
+  animation-delay: 0.05s;
 }
 @keyframes catch-ball-fall {
   0% { transform: translateY(0) scale(1); opacity: 1; }
   70% { transform: translateY(78px) scale(1); opacity: 1; }
   82% { transform: translateY(86px) scale(0.6); opacity: 0.6; }
   90%, 100% { transform: translateY(86px) scale(0.2); opacity: 0; }
+}
+@keyframes catch-ball-trail-fall {
+  0% { transform: translateY(0) scale(0.8); opacity: 0.3; }
+  70% { transform: translateY(78px) scale(0.8); opacity: 0.3; }
+  82% { transform: translateY(86px) scale(0.5); opacity: 0.15; }
+  90%, 100% { transform: translateY(86px) scale(0.15); opacity: 0; }
 }
 .scene-catch .basket {
   transform-origin: 50% 100%;
@@ -785,6 +847,17 @@ body {
   0%, 78% { transform: scaleY(1); }
   84% { transform: scaleY(0.8); }
   92%, 100% { transform: scaleY(1); }
+}
+.scene-catch .impact {
+  transform-origin: center;
+  animation: impact-pulse 1.8s ease-in-out infinite;
+}
+.scene-catch .impact-2 { animation-delay: 0.02s; }
+.scene-catch .impact-3 { animation-delay: 0.04s; }
+@keyframes impact-pulse {
+  0%, 79% { opacity: 0; transform: scale(0.6); }
+  84% { opacity: 1; transform: scale(1.15); }
+  92%, 100% { opacity: 0; transform: scale(1.4); }
 }
 
 .play-game-name {

@@ -426,7 +426,8 @@ function renderMapping() {
   document.getElementById("mapping-progress").textContent = `שאלה ${step + 1} מתוך ${abilities.length}`;
   document.getElementById("mapping-progress-fill").style.width = `${((step + 1) / abilities.length) * 100}%`;
   const mappingCategory = (ability.game && ability.game.category) || "jump";
-  document.getElementById("mapping-scene-wrap").innerHTML = SCENE_MARKUP[mappingCategory] || SCENE_MARKUP.jump;
+  const mappingVariant = ability.game && ability.game.variants && ability.game.variants[0];
+  document.getElementById("mapping-scene-wrap").innerHTML = buildScene(mappingCategory, mappingVariant);
   document.getElementById("mapping-ability-name").textContent = ability.name;
   document.getElementById("mapping-question-text").textContent = ability.question.text;
 
@@ -615,59 +616,210 @@ function renderWorld() {
 
 // ---------- focused play mode (default entrance to actually play) ----------
 
-const PIN_SHAPE = `<rect x="-5.5" y="-24" width="11" height="25" rx="5.5" fill="#fff"/><circle cx="0" cy="-26" r="5.2" fill="#fff"/><rect x="-5.5" y="-7" width="11" height="3" fill="var(--color-primary)"/>`;
+// each cup's fall direction/delay is driven by its own --cx/--cy/animation-delay
+// custom properties rather than a per-position keyframe, so any arrangement
+// (row/circle/square) can reuse the same two rotation-direction classes.
+function throwCupShape(pos, idx) {
+  const dir = idx % 2 === 0 ? "pin-1" : "pin-2";
+  const delay = (idx * 0.04).toFixed(2);
+  return `
+    <g class="pin ${dir}" style="--cx:${pos.x}px;--cy:${pos.y}px;animation-delay:${delay}s">
+      <ellipse cx="0" cy="-1" rx="6.4" ry="2" fill="var(--color-primary-dark)"/>
+      <path d="M -4.4,0 L 4.4,0 L 6.2,-19 L -6.2,-19 Z" fill="url(#cupGrad)"/>
+      <ellipse cx="0" cy="-19" rx="6.2" ry="1.8" fill="var(--color-primary)" opacity="0.85"/>
+    </g>`;
+}
 
-const SCENE_MARKUP = {
-  throw: `
+function throwCupPositions(arrangement) {
+  const cx = 118;
+  const cy = 100;
+  if (arrangement === "circle") {
+    const rx = 22;
+    const ry = 12;
+    return [45, 135, 225, 315].map((deg) => {
+      const rad = (deg * Math.PI) / 180;
+      return { x: cx + rx * Math.cos(rad), y: cy + ry * Math.sin(rad) };
+    });
+  }
+  if (arrangement === "square") {
+    const half = 20;
+    const ry = 10;
+    return [
+      { x: cx - half, y: cy - ry },
+      { x: cx + half, y: cy - ry },
+      { x: cx - half, y: cy + ry },
+      { x: cx + half, y: cy + ry },
+    ];
+  }
+  return [96, 112, 128, 144].map((x) => ({ x, y: 108 }));
+}
+
+function throwArrangementGuide(arrangement) {
+  const cx = 118;
+  const cy = 100;
+  if (arrangement === "circle") {
+    return `<ellipse cx="${cx}" cy="${cy}" rx="22" ry="12" fill="none" stroke="var(--color-locked-dark)" stroke-width="1.6" stroke-dasharray="3 5"/>`;
+  }
+  if (arrangement === "square") {
+    return `<rect x="${cx - 20}" y="${cy - 10}" width="40" height="20" fill="none" stroke="var(--color-locked-dark)" stroke-width="1.6" stroke-dasharray="3 5"/>`;
+  }
+  return "";
+}
+
+// bowling-style abilities offer 3 named arrangements (row/circle/square) for
+// the same cups - the animation should show whichever one the parent is
+// actually looking at today, not always the same static cluster.
+function buildThrowScene(variant) {
+  const text = (variant && variant.name + " " + variant.howto) || "";
+  let arrangement = "row";
+  if (text.includes("עיגול")) arrangement = "circle";
+  else if (text.includes("מרובע") || text.includes("ריבוע")) arrangement = "square";
+
+  const positions = throwCupPositions(arrangement);
+  const cupsMarkup = positions.map(throwCupShape).join("");
+  const guide = throwArrangementGuide(arrangement);
+
+  return `
     <svg class="scene scene-throw" viewBox="0 0 160 150">
+      <defs>
+        <linearGradient id="cupGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="var(--color-primary)"/>
+          <stop offset="100%" stop-color="var(--color-primary-dark)"/>
+        </linearGradient>
+        <radialGradient id="throwBallGrad" cx="35%" cy="30%" r="70%">
+          <stop offset="0%" stop-color="#fff" stop-opacity="0.85"/>
+          <stop offset="35%" stop-color="var(--color-primary)"/>
+          <stop offset="100%" stop-color="var(--color-primary-dark)"/>
+        </radialGradient>
+      </defs>
       <ellipse cx="80" cy="134" rx="58" ry="6" fill="rgba(74,63,53,0.12)"/>
-      <g transform="translate(120,92)"><g class="pin pin-1">${PIN_SHAPE}</g></g>
-      <g transform="translate(131,106)"><g class="pin pin-2">${PIN_SHAPE}</g></g>
-      <g transform="translate(109,106)"><g class="pin pin-3">${PIN_SHAPE}</g></g>
-      <circle class="ball" cx="0" cy="0" r="13" fill="var(--color-primary)"/>
-    </svg>`,
-  jump: `
+      ${guide}
+      ${cupsMarkup}
+      <circle class="ball-trail" style="--trail-op:0.16;--trail-delay:0.1s" cx="0" cy="0" r="11" fill="var(--color-primary)"/>
+      <circle class="ball-trail" style="--trail-op:0.3;--trail-delay:0.05s" cx="0" cy="0" r="9" fill="var(--color-primary)"/>
+      <circle class="ball" cx="0" cy="0" r="13" fill="url(#throwBallGrad)"/>
+    </svg>`;
+}
+
+function buildJumpScene() {
+  return `
     <svg class="scene scene-jump" viewBox="0 0 160 150">
-      <ellipse class="lilypad lilypad-1" cx="18" cy="124" rx="20" ry="7.5" fill="var(--color-secondary)"/>
-      <ellipse class="lilypad lilypad-2" cx="80" cy="124" rx="20" ry="7.5" fill="var(--color-secondary)"/>
-      <ellipse class="lilypad lilypad-3" cx="142" cy="124" rx="20" ry="7.5" fill="var(--color-secondary)"/>
+      <defs>
+        <radialGradient id="padGrad" cx="35%" cy="30%" r="75%">
+          <stop offset="0%" stop-color="var(--color-secondary)"/>
+          <stop offset="100%" stop-color="var(--color-secondary-dark)"/>
+        </radialGradient>
+        <radialGradient id="frogGrad" cx="35%" cy="30%" r="75%">
+          <stop offset="0%" stop-color="var(--color-primary)"/>
+          <stop offset="100%" stop-color="var(--color-primary-dark)"/>
+        </radialGradient>
+      </defs>
+      <ellipse class="lilypad lilypad-1" cx="18" cy="124" rx="20" ry="7.5" fill="url(#padGrad)"/>
+      <ellipse class="lilypad lilypad-2" cx="80" cy="124" rx="20" ry="7.5" fill="url(#padGrad)"/>
+      <ellipse class="lilypad lilypad-3" cx="142" cy="124" rx="20" ry="7.5" fill="url(#padGrad)"/>
+      <circle class="ripple ripple-1" cx="18" cy="124" r="10" fill="none" stroke="var(--color-secondary-dark)" stroke-width="2"/>
+      <circle class="ripple ripple-2" cx="80" cy="124" r="10" fill="none" stroke="var(--color-secondary-dark)" stroke-width="2"/>
+      <circle class="ripple ripple-3" cx="142" cy="124" r="10" fill="none" stroke="var(--color-secondary-dark)" stroke-width="2"/>
       <g class="frog">
-        <ellipse cx="0" cy="0" rx="15" ry="12" fill="var(--color-primary)"/>
-        <circle cx="-7" cy="-9" r="4.6" fill="var(--color-primary)"/>
-        <circle cx="7" cy="-9" r="4.6" fill="var(--color-primary)"/>
+        <ellipse cx="-11" cy="9" rx="6.5" ry="3.4" transform="rotate(-30 -11 9)" fill="var(--color-primary-dark)"/>
+        <ellipse cx="11" cy="9" rx="6.5" ry="3.4" transform="rotate(30 11 9)" fill="var(--color-primary-dark)"/>
+        <ellipse cx="0" cy="0" rx="15" ry="12" fill="url(#frogGrad)"/>
+        <circle cx="-7" cy="-9" r="4.6" fill="url(#frogGrad)"/>
+        <circle cx="7" cy="-9" r="4.6" fill="url(#frogGrad)"/>
         <circle cx="-7" cy="-9.5" r="1.9" fill="#3a2f26"/>
         <circle cx="7" cy="-9.5" r="1.9" fill="#3a2f26"/>
+        <circle cx="-8" cy="-10.5" r="0.6" fill="#fff" opacity="0.8"/>
+        <circle cx="6" cy="-10.5" r="0.6" fill="#fff" opacity="0.8"/>
       </g>
-    </svg>`,
-  balance: `
+    </svg>`;
+}
+
+function buildBalanceScene() {
+  return `
     <svg class="scene scene-balance" viewBox="0 0 160 150">
+      <defs>
+        <linearGradient id="birdGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="var(--color-primary)"/>
+          <stop offset="100%" stop-color="var(--color-primary-dark)"/>
+        </linearGradient>
+      </defs>
       <ellipse cx="80" cy="134" rx="34" ry="6" fill="rgba(74,63,53,0.12)"/>
       <g class="bird" transform="translate(80,70)">
-        <line x1="0" y1="14" x2="0" y2="46" stroke="var(--color-primary)" stroke-width="4.2" stroke-linecap="round"/>
-        <ellipse cx="0" cy="0" rx="17" ry="13" fill="var(--color-primary)"/>
-        <path d="M0,-10 C -5,-26 -3,-37 5,-42" stroke="var(--color-primary)" stroke-width="5.4" fill="none" stroke-linecap="round"/>
-        <circle cx="6" cy="-43" r="7.2" fill="var(--color-primary)"/>
+        <line class="leg" x1="0" y1="14" x2="0" y2="46" stroke="var(--color-primary-dark)" stroke-width="4.2" stroke-linecap="round"/>
+        <path class="wing" d="M -14,-4 Q -25,2 -13,13 Q -9,4 -14,-4 Z" fill="var(--color-primary-dark)" opacity="0.85"/>
+        <ellipse cx="0" cy="0" rx="17" ry="13" fill="url(#birdGrad)"/>
+        <path d="M0,-10 C -5,-26 -3,-37 5,-42" stroke="url(#birdGrad)" stroke-width="5.4" fill="none" stroke-linecap="round"/>
+        <circle cx="6" cy="-43" r="7.2" fill="url(#birdGrad)"/>
+        <circle cx="8.6" cy="-45" r="1.3" fill="#3a2f26"/>
         <path d="M11,-43 L22,-40 L11,-37 Z" fill="var(--color-primary-dark)"/>
       </g>
-    </svg>`,
-  climb: `
+    </svg>`;
+}
+
+function buildClimbScene() {
+  return `
     <svg class="scene scene-climb" viewBox="0 0 160 150">
+      <defs>
+        <linearGradient id="walkerGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="var(--color-primary)"/>
+          <stop offset="100%" stop-color="var(--color-primary-dark)"/>
+        </linearGradient>
+      </defs>
       <line x1="12" y1="130" x2="148" y2="130" stroke="var(--color-locked)" stroke-width="4" stroke-dasharray="2 9" stroke-linecap="round"/>
       <g class="walker">
-        <circle cx="0" cy="-34" r="9.5" fill="var(--color-primary)"/>
-        <rect x="-9" y="-22" width="18" height="22" rx="7" fill="var(--color-primary)"/>
-        <line class="leg leg-a" x1="0" y1="0" x2="-8" y2="16" stroke="var(--color-primary-dark)" stroke-width="5.4" stroke-linecap="round"/>
-        <line class="leg leg-b" x1="0" y1="0" x2="8" y2="16" stroke="var(--color-primary-dark)" stroke-width="5.4" stroke-linecap="round"/>
+        <g class="walker-bob">
+          <line class="leg leg-a" x1="0" y1="0" x2="-8" y2="16" stroke="var(--color-primary-dark)" stroke-width="5.4" stroke-linecap="round"/>
+          <line class="leg leg-b" x1="0" y1="0" x2="8" y2="16" stroke="var(--color-primary-dark)" stroke-width="5.4" stroke-linecap="round"/>
+          <rect x="-9" y="-22" width="18" height="22" rx="7" fill="url(#walkerGrad)"/>
+          <line class="arm arm-a" x1="0" y1="-16" x2="-9" y2="-3" stroke="var(--color-primary-dark)" stroke-width="4" stroke-linecap="round"/>
+          <line class="arm arm-b" x1="0" y1="-16" x2="9" y2="-3" stroke="var(--color-primary-dark)" stroke-width="4" stroke-linecap="round"/>
+          <circle cx="0" cy="-34" r="9.5" fill="url(#walkerGrad)"/>
+          <circle cx="-3.2" cy="-35" r="1.1" fill="#3a2f26"/>
+          <circle cx="3.2" cy="-35" r="1.1" fill="#3a2f26"/>
+        </g>
       </g>
-    </svg>`,
-  catch: `
+    </svg>`;
+}
+
+function buildCatchScene() {
+  return `
     <svg class="scene scene-catch" viewBox="0 0 160 150">
+      <defs>
+        <linearGradient id="basketGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="var(--color-secondary)"/>
+          <stop offset="100%" stop-color="var(--color-secondary-dark)"/>
+        </linearGradient>
+        <radialGradient id="catchBallGrad" cx="35%" cy="30%" r="70%">
+          <stop offset="0%" stop-color="#fff" stop-opacity="0.85"/>
+          <stop offset="35%" stop-color="var(--color-primary)"/>
+          <stop offset="100%" stop-color="var(--color-primary-dark)"/>
+        </radialGradient>
+      </defs>
       <ellipse cx="80" cy="134" rx="32" ry="6" fill="rgba(74,63,53,0.12)"/>
-      <path class="basket" d="M52,100 L108,100 L98,132 L62,132 Z" fill="var(--color-secondary)"/>
-      <line x1="52" y1="100" x2="108" y2="100" stroke="var(--color-secondary-dark)" stroke-width="4" stroke-linecap="round"/>
-      <circle class="ball" cx="80" cy="16" r="13" fill="var(--color-primary)"/>
-    </svg>`,
+      <g class="basket">
+        <path d="M52,100 L108,100 L98,132 L62,132 Z" fill="url(#basketGrad)"/>
+        <line x1="52" y1="100" x2="108" y2="100" stroke="var(--color-secondary-dark)" stroke-width="4" stroke-linecap="round"/>
+        <path class="impact" d="M80,96 L80,88" stroke="var(--color-secondary-dark)" stroke-width="2.4" stroke-linecap="round"/>
+        <path class="impact impact-2" d="M68,98 L61,92" stroke="var(--color-secondary-dark)" stroke-width="2.4" stroke-linecap="round"/>
+        <path class="impact impact-3" d="M92,98 L99,92" stroke="var(--color-secondary-dark)" stroke-width="2.4" stroke-linecap="round"/>
+      </g>
+      <circle class="ball-trail" cx="80" cy="16" r="10" fill="var(--color-primary)"/>
+      <circle class="ball" cx="80" cy="16" r="13" fill="url(#catchBallGrad)"/>
+    </svg>`;
+}
+
+const SCENE_BUILDERS = {
+  throw: buildThrowScene,
+  jump: buildJumpScene,
+  balance: buildBalanceScene,
+  climb: buildClimbScene,
+  catch: buildCatchScene,
 };
+
+function buildScene(category, variant) {
+  const builder = SCENE_BUILDERS[category] || SCENE_BUILDERS.jump;
+  return builder(variant);
+}
 
 function renderPlay() {
   const child = state.children.find((c) => c.id === state.activeChildId);
@@ -704,7 +856,7 @@ function renderPlay() {
     ? currentLevelInfo.text
     : "";
 
-  document.getElementById("play-anim-wrap").innerHTML = SCENE_MARKUP[category] || SCENE_MARKUP.jump;
+  document.getElementById("play-anim-wrap").innerHTML = buildScene(category, variant);
 
   const fullyCompleted = abilityState.completedLevels.includes(5);
   document.getElementById("play-status-tag").textContent = fullyCompleted
