@@ -22,6 +22,9 @@ let daySessionQueue = [];
 let daySessionIndex = 0;
 let playingFromDaySession = false;
 
+const AVATAR_OPTIONS = ["🦊", "🐻", "🐰", "🐢", "🦁", "🐧", "🐨", "🦋"];
+let selectedAvatar = AVATAR_OPTIONS[0];
+
 function generateId(prefix) {
   return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 }
@@ -142,7 +145,7 @@ function renderChildSelect() {
     const card = document.createElement("div");
     card.className = "child-card";
     card.innerHTML = `
-      <div class="child-avatar">${child.name.charAt(0)}</div>
+      <div class="child-avatar">${child.avatar || child.name.charAt(0)}</div>
       <div class="child-info">
         <div class="child-name">${child.name}</div>
         <div class="child-age">גיל ${child.ageMonths} חודשים</div>
@@ -157,6 +160,27 @@ function renderChildSelect() {
     });
     list.appendChild(card);
   });
+
+  renderAvatarPicker();
+}
+
+function renderAvatarPicker() {
+  selectedAvatar = AVATAR_OPTIONS[0];
+  const picker = document.getElementById("avatar-picker");
+  picker.innerHTML = "";
+  AVATAR_OPTIONS.forEach((avatar) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "avatar-option" + (avatar === selectedAvatar ? " selected" : "");
+    btn.textContent = avatar;
+    btn.addEventListener("click", () => {
+      selectedAvatar = avatar;
+      picker.querySelectorAll(".avatar-option").forEach((el) => {
+        el.classList.toggle("selected", el.textContent === avatar);
+      });
+    });
+    picker.appendChild(btn);
+  });
 }
 
 function addChild() {
@@ -165,7 +189,7 @@ function addChild() {
   const name = nameInput.value.trim();
   const ageMonths = ageInput.value.trim();
   if (!name || !ageMonths) return;
-  state.children.push({ id: generateId("c"), name, ageMonths: Number(ageMonths) });
+  state.children.push({ id: generateId("c"), name, ageMonths: Number(ageMonths), avatar: selectedAvatar });
   saveState();
   nameInput.value = "";
   ageInput.value = "";

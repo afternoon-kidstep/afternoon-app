@@ -241,6 +241,26 @@ body {
   border-color: var(--color-primary);
 }
 
+.avatar-picker {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.avatar-option {
+  font-size: 24px;
+  padding: 8px 0;
+  border-radius: 10px;
+  border: 2px solid var(--color-border);
+  background: var(--color-bg);
+  cursor: pointer;
+}
+
+.avatar-option.selected {
+  border-color: var(--color-primary);
+  background: var(--color-accent);
+}
+
 .field-label {
   font-size: 13px;
   color: var(--color-text-muted);
