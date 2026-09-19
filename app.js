@@ -17,6 +17,12 @@ let currentAbilityId = null;
 let dayPlanStep = 0;
 let dayPlanAnswers = { timeAvailable: null, worldChoice: null };
 
+// world queued up for the reveal screen, shown every time a domain is picked
+let pendingWorldId = null;
+
+const WORLD_THEME_ICONS = { forest: "🌲" };
+const DEFAULT_WORLD_ICON = "✨";
+
 // session-only daily play queue (built fresh each time a world is entered, never persisted)
 let daySessionQueue = [];
 let daySessionIndex = 0;
@@ -106,14 +112,21 @@ function navigateTo(screenName) {
     el.classList.toggle("active", el.dataset.screen === screenName);
   });
   const bottomNav = document.getElementById("bottom-nav");
-  bottomNav.style.display = ["child-select", "day-plan", "mapping", "day-summary", "play", "day-complete"].includes(
-    screenName
-  )
+  bottomNav.style.display = [
+    "child-select",
+    "day-plan",
+    "world-reveal",
+    "mapping",
+    "day-summary",
+    "play",
+    "day-complete",
+  ].includes(screenName)
     ? "none"
     : "flex";
 
   if (screenName === "child-select") renderChildSelect();
   else if (screenName === "day-plan") renderDayPlan();
+  else if (screenName === "world-reveal") renderWorldReveal();
   else if (screenName === "home") renderHome();
   else if (screenName === "mapping") renderMapping();
   else if (screenName === "world") renderWorld();
@@ -225,7 +238,7 @@ const DAY_PLAN_STEPS = [
 function buildWorldChoiceOptions() {
   const options = content.worlds.map((world) => ({
     value: world.id,
-    text: world.status === "active" ? world.name : `${world.name} (בקרוב)`,
+    text: world.status === "active" ? world.description : `${world.description} (בקרוב)`,
     locked: world.status !== "active",
   }));
   options.push({ value: "random", text: "תבחרו בשבילי" });
@@ -364,14 +377,21 @@ function renderDaySummary() {
 }
 
 function finishDayPlan() {
+  let world;
   if (dayPlanAnswers.worldChoice === "random") {
     const activeWorlds = content.worlds.filter((w) => w.status === "active");
-    const randomWorld = activeWorlds[Math.floor(Math.random() * activeWorlds.length)];
-    enterWorld(randomWorld);
+    world = activeWorlds[Math.floor(Math.random() * activeWorlds.length)];
   } else {
-    const chosenWorld = content.worlds.find((w) => w.id === dayPlanAnswers.worldChoice);
-    enterWorld(chosenWorld);
+    world = content.worlds.find((w) => w.id === dayPlanAnswers.worldChoice);
   }
+  pendingWorldId = world.id;
+  navigateTo("world-reveal");
+}
+
+function renderWorldReveal() {
+  const world = getWorld(pendingWorldId);
+  document.getElementById("world-reveal-icon").textContent = WORLD_THEME_ICONS[world.theme] || DEFAULT_WORLD_ICON;
+  document.getElementById("world-reveal-title").textContent = `ברוכים הבאים ל${world.name}!`;
 }
 
 // ---------- home ----------
@@ -1070,6 +1090,9 @@ function wireStaticEvents() {
     daySessionIndex = 0;
     currentAbilityId = daySessionQueue[0];
     navigateTo("play");
+  });
+  document.getElementById("world-reveal-btn").addEventListener("click", () => {
+    enterWorld(getWorld(pendingWorldId));
   });
 }
 
