@@ -213,14 +213,24 @@ const DAY_PLAN_STEPS = [
     ],
   },
   {
-    title: "לבחור עולם ספציפי או שנבחר בשבילכם?",
+    title: "באיזה תחום תרצה/י להתמקד היום?",
     key: "worldChoice",
-    options: [
-      { value: "manual", text: "אני אבחר בעצמי" },
-      { value: "random", text: "תבחרו בשבילי" },
-    ],
+    dynamicOptions: true,
   },
 ];
+
+// before entering a world, the daily plan calls the developmental areas
+// "תחום" (domain) rather than "עולם" (world) - a parent hasn't seen a world
+// map yet at this point, so the in-app term for it would be meaningless.
+function buildWorldChoiceOptions() {
+  const options = content.worlds.map((world) => ({
+    value: world.id,
+    text: world.status === "active" ? world.name : `${world.name} (בקרוב)`,
+    locked: world.status !== "active",
+  }));
+  options.push({ value: "random", text: "תבחרו בשבילי" });
+  return options;
+}
 
 function renderDayPlan() {
   const step = DAY_PLAN_STEPS[dayPlanStep];
@@ -228,19 +238,24 @@ function renderDayPlan() {
 
   const optionsEl = document.getElementById("day-plan-options");
   optionsEl.innerHTML = "";
-  step.options.forEach((option) => {
+  const options = step.dynamicOptions ? buildWorldChoiceOptions() : step.options;
+  options.forEach((option) => {
     const btn = document.createElement("button");
     btn.className = "day-plan-option-btn";
     btn.textContent = option.text;
-    btn.addEventListener("click", () => {
-      dayPlanAnswers[step.key] = option.value;
-      dayPlanStep += 1;
-      if (dayPlanStep < DAY_PLAN_STEPS.length) {
-        renderDayPlan();
-      } else {
-        finishDayPlan();
-      }
-    });
+    if (option.locked) {
+      btn.disabled = true;
+    } else {
+      btn.addEventListener("click", () => {
+        dayPlanAnswers[step.key] = option.value;
+        dayPlanStep += 1;
+        if (dayPlanStep < DAY_PLAN_STEPS.length) {
+          renderDayPlan();
+        } else {
+          finishDayPlan();
+        }
+      });
+    }
     optionsEl.appendChild(btn);
   });
 }
@@ -354,7 +369,8 @@ function finishDayPlan() {
     const randomWorld = activeWorlds[Math.floor(Math.random() * activeWorlds.length)];
     enterWorld(randomWorld);
   } else {
-    navigateTo("home");
+    const chosenWorld = content.worlds.find((w) => w.id === dayPlanAnswers.worldChoice);
+    enterWorld(chosenWorld);
   }
 }
 

@@ -378,6 +378,17 @@ body {
   background: #fff9f4;
 }
 
+.day-plan-option-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+  color: var(--color-locked-text);
+}
+
+.day-plan-option-btn:disabled:hover {
+  border-color: var(--color-border);
+  background: var(--color-surface);
+}
+
 /* Mapping questionnaire */
 .mapping-progress-wrap {
   margin-bottom: 14px;
