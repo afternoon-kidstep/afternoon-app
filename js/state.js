@@ -21,7 +21,7 @@ const shuffle = (a) => {
 };
 const child = () => state.children.find((c) => c.id === state.activeChildId);
 /* content is written as {boy|girl}; g() picks the right form, gh() also escapes for HTML */
-const g = (t, c = child()) => String(t).replace(/\{([^{}|]*)\|([^{}|]*)\}/g, (_, m, f) => (c && c.gender === "f" ? f : m));
+const g = (t, c = child()) => String(t).replace(/\{([^{}|]*)\|([^{}|]*)\}/g, (_, m, f) => (c && c.gender === "f" ? f : m)).replace(/([!?.,])([״"])/g, "$1\u2060$2");
 const gh = (t, c) => esc(g(t, c));
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const weekStart = (d = new Date()) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay());
