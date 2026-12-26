@@ -168,7 +168,7 @@ SCREENS.children = (v) => {
       <div class="hero-text"><h1 class="logo" dir="ltr">Afternoon</h1><p>עשר דקות של משחק אמיתי אחרי הגן</p></div>
       <div class="hero-tofi"></div></header>
     <section class="panel up">${first
-      ? `<h2>נעים מאוד, אני טופי!</h2><p class="lead">כל יום אמצא לכם משחק קצר שמתאים לשלב שלכם. משחקים על השטיח, לא מול המסך, ואני צומח ביחד איתכם.</p>
+      ? `<h2>משחקים קצרים בבית, לגיל 3 עד 4</h2><p class="lead">בוחרים קלף, מניחים את הטלפון ומשחקים ביחד.</p>
          <button class="btn btn-primary" data-to="addchild">יאללה, מתחילים</button><button class="btn-link" data-x="restore">יש לי גיבוי ממכשיר אחר</button>
          <p class="fine">Afternoon היא כלי להעשרה ולמשחק. היא לא מאבחנת ולא מחליפה ייעוץ מקצועי.</p>`
       : `<h2>מי משחק היום?</h2><div class="kids">${state.children.map((c, i) => `<button class="kid rise" style="--i:${i}" data-id="${esc(c.id)}"><span class="kid-av c${i % 5}">${esc(c.avatar || "🦊")}</span><b>${esc(c.name)}</b><small>${ageText(c)}</small></button>`).join("")}<button class="kid rise" style="--i:${state.children.length}" data-to="addchild"><span class="kid-av plus">+</span><b>הוספה</b><small>ילד או ילדה</small></button></div>`}
@@ -182,26 +182,44 @@ SCREENS.children = (v) => {
   }));
 };
 
+function removeChild(c) {
+  state.children = state.children.filter((x) => x.id !== c.id);
+  ["progress", "badges", "log", "next", "quotes", "win"].forEach((k) => delete state[k][c.id]);
+  try { localStorage.removeItem(STORAGE_KEY + "_before_restore"); } catch (e) { /* unavailable */ }
+  Object.keys(state.best).forEach((k) => k.startsWith(c.id + ":") && delete state.best[k]);
+  if (state.activeChildId === c.id) state.activeChildId = (state.children[0] || {}).id || null;
+  save();
+}
+
 SCREENS.addchild = (v, c) => {
   const now = new Date(), edit = !!(c && c.id);
   const guess = new Date(now.getFullYear(), now.getMonth() - (edit ? ageMonths(c) : 0), 1);
   const birth = !edit ? {} : c.birth || { y: guess.getFullYear(), m: guess.getMonth() + 1 };
-  let gender = edit ? c.gender : null, avatar = (edit && c.avatar) || AVATARS[0];
+  const old = edit && !c.gender; // saved by the previous version: complete only what is missing
+  const free = AVATARS.find((a) => !state.children.some((k) => k.avatar === a)) || AVATARS[state.children.length % AVATARS.length];
+  let gender = edit ? c.gender : null, avatar = (edit && c.avatar) || free;
   v.innerHTML = `
-    <div class="top">${backBtn(edit && c.gender ? "settings" : "children")}<h1>${edit ? "עדכון פרטים" : "מי משחק איתנו?"}</h1></div>
+    <div class="top">${backBtn(edit && c.gender ? "settings" : "children")}<h1>${old ? `ממשיכים עם ${esc(c.name)}?` : edit ? "עדכון פרטים" : "ספרו לנו על הילד או הילדה"}</h1></div>
     <form class="form" novalidate>
-      <div class="av-now"><span>${esc(avatar)}</span></div>
-      <div class="avs" role="group" aria-label="בחירת דמות">${AVATARS.map((a) => `<button type="button" class="av ${a === avatar ? "on" : ""}" aria-pressed="${a === avatar}">${a}</button>`).join("")}</div>
-      <label for="cname">שם, או כינוי מהבית</label><input id="cname" autocomplete="off" maxlength="20" value="${edit ? esc(c.name) : ""}" />
-      <span class="lab" id="gl">איך פונים?</span>
+      ${old ? '<p class="lead">הפרטים נשמרו כאן מפעם קודמת. נשאר רק לבחור בת או בן, ולבדוק את תאריך הלידה.</p>' : `<label for="cname">שם הילד או הילדה, אפשר גם כינוי</label><input id="cname" autocomplete="off" maxlength="20" value="${edit ? esc(c.name) : ""}" />`}
+      <span class="lab" id="gl">בת או בן?</span>
       <div class="seg" role="group" aria-labelledby="gl"><button type="button" data-g="f" aria-pressed="${gender === "f"}" class="${gender === "f" ? "on" : ""}">בת</button><button type="button" data-g="m" aria-pressed="${gender === "m"}" class="${gender === "m" ? "on" : ""}">בן</button></div>
-      <span class="lab">חודש ושנת לידה</span>
+      <span class="lab">חודש ושנת הלידה של ${edit ? esc(c.name) : "הילד או הילדה"}</span>
       <div class="two"><select id="bm" aria-label="חודש לידה"><option value="">חודש</option>${MONTHS.map((m, i) => `<option value="${i + 1}" ${birth.m === i + 1 ? "selected" : ""}>${m}</option>`).join("")}</select><select id="by" aria-label="שנת לידה"><option value="">שנה</option>${[2, 3, 4, 5, 6].map((d) => now.getFullYear() - d).map((y) => `<option value="${y}" ${birth.y === y ? "selected" : ""}>${y}</option>`).join("")}</select></div>
+      ${old ? '<p class="hint">זה תאריך משוער. תקנו אם צריך.</p>' : ""}
+      ${edit && !old ? `<span class="lab">החיה של ${esc(c.name)}</span>
+      <div class="av-now"><span>${esc(avatar)}</span></div>
+      <div class="avs" role="group" aria-label="בחירת דמות">${AVATARS.map((a) => `<button type="button" class="av ${a === avatar ? "on" : ""}" aria-pressed="${a === avatar}">${a}</button>`).join("")}</div>` : ""}
       <p class="err" role="alert"></p>
-      <button class="btn btn-primary">${edit ? "שמירה" : "ממשיכים"}</button>
+      <button class="btn btn-primary">${edit && !old ? "שמירה" : "ממשיכים"}</button>${old ? '<button type="button" class="btn-link" data-x="fresh">לא הילד או הילדה שלכם? מתחילים מחדש</button>' : ""}
       <p class="fine">הפרטים נשמרים רק במכשיר הזה.</p>
     </form>`;
   wire(v);
+  if (old) $("[data-x=fresh]", v).onclick = () => {
+    const sh = openSheet(`<h2 class="sheet-title">למחוק את ${esc(c.name)} ולהתחיל מחדש?</h2><p class="center">ההתקדמות שנשמרה תימחק מהמכשיר הזה, ואי אפשר לבטל.</p><button class="btn btn-warn">כן, מתחילים מחדש</button><button class="btn btn-soft">חזרה</button>`), [yes, no] = $$(".btn", sh);
+    no.onclick = () => closeSheet();
+    yes.onclick = () => { removeChild(c); go("children"); };
+  };
   $$(".av", v).forEach((b) => (b.onclick = () => {
     avatar = b.textContent;
     $$(".av", v).forEach((o) => { o.classList.toggle("on", o === b); o.setAttribute("aria-pressed", o === b); });
@@ -212,8 +230,8 @@ SCREENS.addchild = (v, c) => {
   $$("[data-g]", v).forEach((b) => (b.onclick = () => { gender = b.dataset.g; $$("[data-g]", v).forEach((o) => { o.classList.toggle("on", o === b); o.setAttribute("aria-pressed", o === b); }); Sound.tap(); }));
   $("form", v).onsubmit = (e) => {
     e.preventDefault();
-    const name = $("#cname").value.trim(), m = +$("#bm").value, y = +$("#by").value;
-    const miss = !name ? "חסר שם" : !gender ? "בחרו בת או בן, כדי שנדע איך לפנות" : !m || !y ? "חסרים חודש ושנת לידה" : ageMonths({ birth: { y, m } }) < 24 ? "המשחקים כאן מתאימים בערך מגיל שנתיים וחצי. ניפגש עוד קצת!" : "";
+    const name = old ? c.name : $("#cname").value.trim(), m = +$("#bm").value, y = +$("#by").value;
+    const miss = !name ? "חסר שם" : !gender ? "בחרו בת או בן, כדי שנדע איך לפנות" : !m || !y ? !m && !y ? "חסרים חודש ושנת הלידה" : !m ? "חסר חודש הלידה" : "חסרה שנת הלידה" : ageMonths({ birth: { y, m } }) < 24 ? "המשחקים כאן מתאימים בערך מגיל שנתיים וחצי. ניפגש עוד קצת!" : "";
     if (miss) { $(".err", v).textContent = miss; Sound.soft(); return; }
     const data = { name, gender, avatar, birth: { y, m } };
     if (edit) {
@@ -788,12 +806,7 @@ SCREENS.settings = (v) => {
     const [yes, no] = $$(".btn", sh);
     no.onclick = () => closeSheet();
     yes.onclick = () => {
-      state.children = state.children.filter((x) => x.id !== c.id);
-      ["progress", "badges", "log", "next", "quotes", "win"].forEach((k) => delete state[k][c.id]);
-      try { localStorage.removeItem(STORAGE_KEY + "_before_restore"); } catch (e) { /* unavailable */ }
-      Object.keys(state.best).forEach((k) => k.startsWith(c.id + ":") && delete state.best[k]);
-      if (state.activeChildId === c.id) state.activeChildId = (state.children[0] || {}).id || null;
-      save();
+      removeChild(c);
       go(state.children.length ? "settings" : "children");
     };
   }));
