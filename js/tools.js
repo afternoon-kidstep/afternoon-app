@@ -7,15 +7,16 @@ const TOOL_ICONS = { counter: "👆", timer: "⏱️", cards: "🃏", music: "�
 
 const Tools = {
   counter(host, tool, ctx) {
-    let n = 0;
+    let n = ctx.count;
     const best = ctx.best(), goal = tool.goal || 5;
     host.innerHTML = `
       <p class="tool-sub">${best ? `השיא המשפחתי: <b>${best}</b>` : `המטרה: להגיע ל־${goal}`}</p>
-      <button class="count-btn" aria-label="ועוד אחד"><span class="count-num">0</span><span class="count-hint">לחצו אחרי כל הצלחה</span></button>
+      <button class="count-btn" aria-label="ועוד אחד"><span class="count-num">${n}</span><span class="count-hint">לחצו אחרי כל הצלחה</span></button>
       <div class="count-row">${Array.from({ length: goal }, () => "<i></i>").join("")}</div>
       <button class="btn-link" data-x="undo">אופס, אחד פחות</button>`;
     const btn = host.querySelector(".count-btn"), num = host.querySelector(".count-num");
-    const paint = () => { num.textContent = n; host.querySelectorAll(".count-row i").forEach((d, i) => d.classList.toggle("on", i < n)); };
+    const paint = () => { num.textContent = n; ctx.setCount(n); host.querySelectorAll(".count-row i").forEach((d, i) => d.classList.toggle("on", i < n)); };
+    host.querySelectorAll(".count-row i").forEach((d, i) => d.classList.toggle("on", i < n));
     btn.onclick = () => {
       n++;
       paint();
@@ -35,9 +36,10 @@ const Tools = {
     const total = tool.seconds || 5;
     const len = 2 * Math.PI * 92;
     host.innerHTML = `
-      <div class="ring"><svg viewBox="0 0 220 220"><circle cx="110" cy="110" r="92" class="ring-bg"/><circle cx="110" cy="110" r="92" class="ring-fg" stroke-dasharray="${len}" stroke-dashoffset="0"/></svg><span class="ring-num">${total}</span></div>
+      <div class="ring"><svg viewBox="0 0 220 220"><circle cx="110" cy="110" r="92" class="ring-bg"/><circle cx="110" cy="110" r="92" class="ring-fg" stroke-dasharray="${len}" stroke-dashoffset="0"/></svg><div class="ring-scene"></div><span class="ring-num">${total}</span></div>
       <button class="btn btn-primary" data-x="go">מוכנים? התחלנו!</button>
       ${total <= 30 ? `<div class="chips-row">${[3, 5, 10, 20].map((s) => `<button class="chip ${s === total ? "on" : ""}" data-s="${s}">${s} שניות</button>`).join("")}</div>` : ""}`;
+    mountScene(host.querySelector('.ring-scene'), ctx.category || 'balance', { box: '20 14 316 216' });
     let sec = total, raf = 0, t0, lastS;
     const fg = host.querySelector(".ring-fg"), num = host.querySelector(".ring-num"), go = host.querySelector("[data-x=go]");
     const show = (s) => (num.textContent = s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : s);
@@ -85,7 +87,7 @@ const Tools = {
   },
 
   music(host, tool) {
-    host.innerHTML = `<div class="disco"><div class="disco-lights"></div><div class="disco-stage"></div><div class="freeze-word">קפאו!</div></div><button class="btn btn-primary" data-x="go">מתחילים לרקוד</button><p class="tool-sub">המוזיקה נעצרת בהפתעה. מי שזז עושה פרצוף מצחיק וממשיך.</p>`;
+    host.innerHTML = `<div class="disco"><div class="disco-lights"></div><div class="disco-stage"></div><div class="freeze-word">קפאו!</div></div><button class="btn btn-primary" data-x="go">מתחילים לרקוד</button><p class="tool-sub">המוזיקה נעצרת בהפתעה. מי שזז עושה פרצוף מצחיק וממשיך.</p>${Sound.on ? "" : '<p class="note">הצלילים כבויים. שירו אתם, ועצרו בהפתעה!</p>'}`;
     const box = host.querySelector(".disco"), go = host.querySelector("[data-x=go]"), stage = mountScene(host.querySelector(".disco-stage"), "dance");
     let on = false, timer;
     stage.frozen = true; stage.frozenAt = 0.1;

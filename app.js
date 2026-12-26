@@ -9,7 +9,7 @@ const MONTHS = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", 
 const DAYS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
 
 /* what is happening right now; never saved */
-const run = { world: null, ability: null, swap: 0, mapQueue: [], mapDone: [], time: null, session: null };
+const run = { world: null, ability: null, swap: 0, count: {}, mapQueue: [], mapDone: [], mapNext: "pick", time: null, session: null };
 
 /* on tablets and computers the same world continues around the app */
 let around = "";
@@ -24,15 +24,19 @@ function surround(theme) {
 
 /* ---------- navigation ---------- */
 const SCREENS = {};
-const PARENT = { addchild: "children", day: "children", domain: "day", reveal: "domain", mapping: "home", pick: "home", play: "home", done: "home", map: "home", badges: "home", challenge: "home", settings: "home" };
-let current = null, cleanup = null;
+const PARENT = { addchild: "children", day: "children", domain: "day", reveal: "domain", mapping: () => (run.mapNext === "map" ? "map" : "pick"), pick: "home", play: () => (run.session ? "pick" : "map"), done: "home", map: "home", badges: "home", challenge: "home", settings: "home" };
+const parentOf = (n) => (typeof PARENT[n] === "function" ? PARENT[n]() : PARENT[n]);
+let current = null, cleanup = null, guard = false;
 
-function pushStep() { try { history.pushState({}, ""); } catch (e) { /* sandboxed */ } }
+/* one history entry stands behind the current screen, so the phone's back does what the arrow does */
+function setGuard() { if (guard) return; try { history.pushState({}, ""); guard = true; } catch (e) { /* sandboxed */ } }
 function go(name, arg, silent) {
   if (cleanup) { cleanup(); cleanup = null; }
   Voice.hush();
   closeSheet(true);
-  $("#overlay").hidden = true;
+  hideOverlay();
+  const first = current === null;
+  if (current === "challenge" && location.hash) { try { history.replaceState(history.state, "", location.pathname + location.search); } catch (e) { /* sandboxed */ } }
   current = name;
   const v = $("#view");
   v.className = "screen s-" + name;
@@ -43,18 +47,54 @@ function go(name, arg, silent) {
   renderNav();
   surround(name === "home" ? "village" : name === "challenge" ? weekChallenge(arg).theme : /^(day|domain|badges|settings|children|addchild)$/.test(name) || !run.world ? "forest" : run.world.theme);
   $('meta[name="theme-color"]').content = THEMES[(run.world && !["home", "badges", "settings"].includes(name) && run.world.theme) || "forest"].sky[0];
-  if (!silent) pushStep();
+  remember();
+  if (parentOf(name)) setGuard();
+  const h = $("h1", v);
+  if (h && !first && !silent) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
 }
 addEventListener("popstate", () => {
+  guard = false;
   if (!current) return;
-  if (!$("#sheet").hidden) { closeSheet(); pushStep(); return; }
-  const p = PARENT[current];
+  if (!$("#sheet").hidden) { closeSheet(); setGuard(); return; }
+  if (!$("#overlay").hidden) { setGuard(); const b = $("#overlay .btn"); if (b) b.click(); return; }
+  const p = parentOf(current);
   if (p) go(child() || p === "children" ? p : "children", undefined, true);
 });
+addEventListener("hashchange", () => { const id = challengeInHash(); if (id && content) go("challenge", id, true); });
+const challengeInHash = () => { const m = /^#challenge-([\w-]+)$/.exec(location.hash); return m && content && content.challenges.some((c) => c.id === m[1]) ? m[1] : null; };
+
+/* a locked phone must not cost the family their game: the session is saved and reopened */
+const RESUME_HOURS = 3;
+function remember() {
+  const live = run.ability || run.session;
+  if (["pick", "play", "mapping"].includes(current) && live && child()) {
+    const S = run.session, rated = S && run.ability && current === "play" && S.played[S.played.length - 1] === run.ability.id && !S.pair;
+    const screen = rated ? (S.played.length >= S.total ? "done" : "pick") : current === "mapping" ? "pick" : current;
+    state.session = { c: child().id, w: run.world.id, a: run.ability && run.ability.id, swap: run.swap, count: run.count, s: run.session, screen, t: Date.now() };
+  } else if (state.session && current !== "challenge") state.session = null;
+  else return;
+  save();
+}
+function resume() {
+  const r = state.session, c = child();
+  if (!r || !c || r.c !== c.id || Date.now() - r.t > RESUME_HOURS * 36e5) return false;
+  const w = world(r.w), a = w && r.a && abilityById(w, r.a);
+  if (!w || (r.screen === "play" && !(a && st(c, w, a))) || (r.screen === "pick" && !r.s)) return false;
+  Object.assign(run, { world: w, ability: a || null, swap: r.swap || 0, count: r.count || {}, session: r.s || null });
+  go(r.screen, null, true);
+  return true;
+}
+/* keep the screen on while a game is open */
+const Awake = {
+  want: false, lock: null,
+  async on() { this.want = true; try { this.lock = await navigator.wakeLock.request("screen"); } catch (e) { /* not supported */ } },
+  off() { this.want = false; if (this.lock) { this.lock.release().catch(() => {}); this.lock = null; } },
+};
+document.addEventListener("visibilitychange", () => { if (!document.hidden && Awake.want) Awake.on(); });
 
 const NAV = [
   ["home", "העולמות", '<path d="M3 11.500 12 4l9 7.500V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'],
-  ["badges", "מדבקות", '<path d="m12 3 2.700 5.600 6.100.8-4.500 4.300 1.100 6.100L12 16.900l-5.400 2.900 1.100-6.100L3.200 9.400l6.100-.8z"/>'],
+  ["badges", "האלבום", '<path d="m12 3 2.700 5.600 6.100.8-4.500 4.300 1.100 6.100L12 16.900l-5.400 2.900 1.100-6.100L3.200 9.400l6.100-.8z"/>'],
   ["challenge", "אתגר השבוע", '<path d="M13 2 4 14h6l-1 8 9-12h-6z"/>'],
   ["settings", "הגדרות", '<path d="M4 7h9.500M18.500 7H20M4 17h1.500M10.500 17H20"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/>'],
 ];
@@ -79,7 +119,9 @@ function openSheet(html, cls = "") {
   s.className = cls;
   s.innerHTML = `<div class="sheet-bg"></div><div class="sheet-box" role="dialog" aria-modal="true" tabindex="-1"><button class="sheet-x" aria-label="סגירה"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div class="sheet-in">${html}</div></div>`;
   s.hidden = false;
-  $(".sheet-bg", s).onclick = $(".sheet-x", s).onclick = () => closeSheet();
+  $("#app").inert = true;
+  $(".sheet-x", s).onclick = () => closeSheet();
+  $(".sheet-bg", s).onclick = () => { if (cls !== "toolsheet") closeSheet(); };
   $(".sheet-box", s).focus({ preventScroll: true });
   return s;
 }
@@ -87,12 +129,14 @@ function closeSheet(now) {
   const s = $("#sheet");
   if (sheetClean) { sheetClean(); sheetClean = null; }
   if (s.hidden) return;
+  $("#app").inert = !$("#overlay").hidden;
   const end = () => { s.hidden = true; s.innerHTML = ""; s.className = ""; };
   if (now || REDUCED_MOTION) end();
   else { s.classList.add("bye"); setTimeout(() => s.classList.contains("bye") && end(), 220); }
   if (sheetFocus && sheetFocus.isConnected) sheetFocus.focus({ preventScroll: true });
 }
 addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
+function hideOverlay() { const o = $("#overlay"); o.hidden = true; o.innerHTML = ""; $("#app").inert = !$("#sheet").hidden; }
 
 /* Tofi is always alive: a tap makes him giggle and jump */
 function liveTofi(host, scene = "idle", box = "80 60 180 150") {
@@ -142,9 +186,9 @@ SCREENS.addchild = (v, c) => {
       <div class="avs" role="group" aria-label="בחירת דמות">${AVATARS.map((a) => `<button type="button" class="av ${a === avatar ? "on" : ""}" aria-pressed="${a === avatar}">${a}</button>`).join("")}</div>
       <label for="cname">שם, או כינוי מהבית</label><input id="cname" autocomplete="off" maxlength="20" value="${edit ? esc(c.name) : ""}" />
       <span class="lab" id="gl">איך פונים?</span>
-      <div class="seg" role="group" aria-labelledby="gl"><button type="button" data-g="f" class="${gender === "f" ? "on" : ""}">בת</button><button type="button" data-g="m" class="${gender === "m" ? "on" : ""}">בן</button></div>
+      <div class="seg" role="group" aria-labelledby="gl"><button type="button" data-g="f" aria-pressed="${gender === "f"}" class="${gender === "f" ? "on" : ""}">בת</button><button type="button" data-g="m" aria-pressed="${gender === "m"}" class="${gender === "m" ? "on" : ""}">בן</button></div>
       <span class="lab">חודש ושנת לידה</span>
-      <div class="two"><select id="bm" aria-label="חודש לידה"><option value="">חודש</option>${MONTHS.map((m, i) => `<option value="${i + 1}" ${birth.m === i + 1 ? "selected" : ""}>${m}</option>`).join("")}</select><select id="by" aria-label="שנת לידה"><option value="">שנה</option>${[1, 2, 3, 4, 5, 6].map((d) => now.getFullYear() - d).map((y) => `<option value="${y}" ${birth.y === y ? "selected" : ""}>${y}</option>`).join("")}</select></div>
+      <div class="two"><select id="bm" aria-label="חודש לידה"><option value="">חודש</option>${MONTHS.map((m, i) => `<option value="${i + 1}" ${birth.m === i + 1 ? "selected" : ""}>${m}</option>`).join("")}</select><select id="by" aria-label="שנת לידה"><option value="">שנה</option>${[2, 3, 4, 5, 6].map((d) => now.getFullYear() - d).map((y) => `<option value="${y}" ${birth.y === y ? "selected" : ""}>${y}</option>`).join("")}</select></div>
       <p class="err" role="alert"></p>
       <button class="btn btn-primary">${edit ? "שמירה" : "נכנסים לעולמות"}</button>
       <p class="fine">הפרטים נשמרים רק במכשיר הזה.</p>
@@ -157,11 +201,11 @@ SCREENS.addchild = (v, c) => {
     n.textContent = avatar; n.classList.remove("jelly"); void n.offsetWidth; n.classList.add("jelly");
     Sound.pop();
   }));
-  $$("[data-g]", v).forEach((b) => (b.onclick = () => { gender = b.dataset.g; $$("[data-g]", v).forEach((o) => o.classList.toggle("on", o === b)); Sound.tap(); }));
+  $$("[data-g]", v).forEach((b) => (b.onclick = () => { gender = b.dataset.g; $$("[data-g]", v).forEach((o) => { o.classList.toggle("on", o === b); o.setAttribute("aria-pressed", o === b); }); Sound.tap(); }));
   $("form", v).onsubmit = (e) => {
     e.preventDefault();
     const name = $("#cname").value.trim(), m = +$("#bm").value, y = +$("#by").value;
-    const miss = !name ? "חסר שם" : !gender ? "בחרו בת או בן, כדי שנדע איך לפנות" : !m || !y ? "חסרים חודש ושנת לידה" : new Date(y, m - 1, 1) > now ? "התאריך הזה עוד לא הגיע" : "";
+    const miss = !name ? "חסר שם" : !gender ? "בחרו בת או בן, כדי שנדע איך לפנות" : !m || !y ? "חסרים חודש ושנת לידה" : ageMonths({ birth: { y, m } }) < 24 ? "המשחקים כאן מתאימים בערך מגיל שנתיים וחצי. ניפגש עוד קצת!" : "";
     if (miss) { $(".err", v).textContent = miss; Sound.soft(); return; }
     const data = { name, gender, avatar, birth: { y, m } };
     if (edit) Object.assign(state.children.find((x) => x.id === c.id), data);
@@ -176,14 +220,18 @@ SCREENS.day = (v) => {
   const c = child(), m = ageMonths(c), h = new Date().getHours();
   if (!c.gender) return go("addchild", c, true);
   run.time = null; run.session = null; run.world = null;
+  const wait = waitingCard(c);
   const hello = h < 12 ? "בוקר טוב" : h < 17 ? "צהריים טובים" : "ערב טוב";
   v.innerHTML = `<header class="hero mid">${landscape("forest", 430, 380, { sun: 0.12, flowers: 9, horizon: 200 })}${backBtn("children", "החלפת ילד או ילדה")}<div class="hero-tofi"></div></header>
-    <section class="panel up"><h1>${hello}, ${esc(c.name)}!</h1><p class="lead">כמה זמן יש לכם היום?</p>
+    <section class="panel up"><h1>${hello}, ${esc(c.name)}!</h1>
+      ${wait ? `<button class="waiting rise"><span class="mini-card"></span><span><small>הקלף שחיכה לכם</small><b>${gh(wait.a.short)}</b></span><em>משחקים!</em></button>` : ""}
+      <p class="lead">${wait ? "או בוחרים מחדש. כמה זמן יש לכם?" : "כמה זמן יש לכם היום?"}</p>
       <div class="suns">${[["short", "קצרצר", "משחק אחד, 5 דקות", 1], ["medium", "נעים", "שני משחקים, רבע שעה", 2], ["long", "בכיף", "שלושה משחקים, חצי שעה", 3]].map(([k, a, b, n], i) => `<button class="sunopt rise" style="--i:${i}" data-t="${k}"><span class="sunpics">${"<i></i>".repeat(n)}</span><span><b>${a}</b><small>${b}</small></span></button>`).join("")}</div>
       ${m < 33 ? '<p class="note">המשחקים נבנו לגיל 3 עד 4. אפשר ליהנות כבר עכשיו מהרמות הראשונות, בקצב שלכם.</p>' : m >= 54 ? '<p class="note">המשחקים נבנו לגיל 3 עד 4. אפשר ליהנות גם עכשיו, ולעבור מהר על מה שכבר קל.</p>' : ""}
       <button class="btn-link" data-to="home">רק להסתכל בעולמות</button></section>`;
   liveTofi($(".hero-tofi", v));
   wire(v);
+  if (wait) $(".waiting", v).onclick = () => { Sound.good(); delete state.next[c.id]; run.time = "short"; run.world = wait.w; newSession(); choose(wait.a); };
   $$("[data-t]", v).forEach((b) => (b.onclick = () => { run.time = b.dataset.t; Sound.good(); go("domain"); }));
 };
 
@@ -215,19 +263,15 @@ SCREENS.reveal = (v) => {
   return () => clearTimeout(t);
 };
 
-function enterWorld(w) {
-  const c = child();
-  run.world = w;
-  if (unmapped(c, w).length) { run.mapQueue = unmapped(c, w); run.mapDone = []; go("mapping"); }
-  else startSession();
-}
+function enterWorld(w) { run.world = w; newSession(); go("pick"); }
 
 /* ================= mapping questionnaire ================= */
 SCREENS.mapping = (v) => {
   const c = child(), w = run.world, i = run.mapDone.length, total = run.mapQueue.length + i, a = run.mapQueue[0];
   if (!a) return go("home", null, true);
-  v.innerHTML = `<div class="top">${backBtn("home", "הפסקה. ממשיכים מכאן בפעם הבאה")}<div class="bar" role="progressbar" aria-label="התקדמות בשאלון" aria-valuenow="${i}" aria-valuemin="0" aria-valuemax="${total}"><i style="width:${(i / total) * 100}%"></i></div><small class="cnt" dir="ltr">${i + 1}/${total}</small></div>
-    ${i === 0 ? '<p class="note">היכרות קצרה, כשתי דקות. אין תשובה נכונה, יש רק נקודת התחלה.</p>' : ""}
+  const single = run.mapNext !== "map";
+  v.innerHTML = `<div class="top">${backBtn(single ? "pick" : "map", single ? "חזרה לקלפים" : "הפסקה. ממשיכים מכאן בפעם הבאה")}${single ? "<b class=\"one-q\">שאלה אחת ומשחקים</b>" : `<div class="bar" role="progressbar" aria-label="התקדמות בשאלון" aria-valuenow="${i}" aria-valuemin="0" aria-valuemax="${total}"><i style="width:${(i / total) * 100}%"></i></div><small class="cnt" dir="ltr">${i + 1}/${total}</small>`}</div>
+    ${i === 0 && !single ? '<p class="note">היכרות קצרה עם העולם. אין תשובה נכונה, יש רק נקודת התחלה.</p>' : ""}
     <div class="qstage">${landscape(w.theme, 340, 240, { count: 4, sun: 0.1 + i * 0.03, id: "q", horizon: 128 })}<div class="qscene"></div></div>
     <h1 class="q">${gh(a.question.text)}</h1><p class="lead">בחרו את המשפט שהכי מתאר את ${esc(c.name)}</p>
     <div class="answers">${a.question.answers.map((x, k) => `<button class="answer rise" style="--i:${k}" data-k="${k}">${gh(x.text)}</button>`).join("")}</div>
@@ -236,15 +280,12 @@ SCREENS.mapping = (v) => {
   wire(v);
   let timer;
   const answer = (level, el) => {
-    const done = [];
-    for (let l = 1; l < level; l++) done.push(l);
-    prog(c, w).abilities[a.id] = { level, successes: 0, struggles: 0, tapsAtLevel: 0, reps: 0, completedLevels: done };
-    save();
+    startAt(c, w, a, level);
     run.mapDone.push(run.mapQueue.shift());
     if (el) el.classList.add("chosen");
     $$("button", v).forEach((b) => (b.disabled = true));
     Sound.marimba(440 * Math.pow(2, i / 12), 0, 0.3); buzz(12);
-    timer = setTimeout(() => { if (run.mapQueue.length) go("mapping", null, true); else { Sound.win(); Party.rain(60); startSession(); } }, 330);
+    timer = setTimeout(() => { if (run.mapQueue.length) go("mapping", null, true); else if (single) { run.ability = a; run.swap = 0; Sound.good(); go("play"); } else { Sound.win(); Party.rain(60); go("map"); } }, 330);
   };
   $$(".answer", v).forEach((b) => (b.onclick = () => answer(a.question.answers[+b.dataset.k].startLevel, b)));
   $("[data-x=skip]", v).onclick = () => answer(1);
@@ -254,15 +295,39 @@ SCREENS.mapping = (v) => {
 };
 
 /* ================= the session: the child picks a card, you play, the sun moves ================= */
-function startSession() {
-  run.session = { total: TASK_COUNT_BY_TIME[run.time] || 1, played: [], results: [] };
-  go("pick");
+function newSession() {
+  run.session = { total: TASK_COUNT_BY_TIME[run.time] || 1, played: [], results: [], rejected: [], pair: null };
+  run.ability = null; run.count = {};
 }
+/* two cards out of the open stations: unfinished first, never one that was just played or refused */
 function pickPair() {
-  const c = child(), w = run.world, used = run.session.played, open = openAbilities(c, w);
-  const left = open.filter((a) => !used.includes(a.id));
-  const pair = shuffle(left.filter((a) => !isDone(st(c, w, a)))).concat(shuffle(left.filter((a) => isDone(st(c, w, a))))).slice(0, 2);
-  return pair.length ? pair : shuffle(open).slice(0, 2);
+  const c = child(), w = run.world, S = run.session, all = abilitiesOf(w, c), open = openAbilities(c, w);
+  if (S.pair) return S.pair.map((id) => abilityById(w, id));
+  const free = (l) => l.filter((a) => !S.played.includes(a.id) && !S.rejected.includes(a.id));
+  const known = all.filter((a) => st(c, w, a));
+  let pool = shuffle(free(open).filter((a) => !isDone(st(c, w, a)))).concat(shuffle(free(open).filter((a) => isDone(st(c, w, a)))), free(known), free(all));
+  pool = pool.filter((a, i) => pool.indexOf(a) === i).slice(0, 2);
+  if (!pool.length) { S.rejected = []; pool = shuffle(open).slice(0, 2); }
+  S.pair = pool.map((a) => a.id);
+  return pool;
+}
+/* a card was chosen. The first time an ability is chosen the parent answers its one question */
+function choose(a) {
+  const c = child(), w = run.world;
+  run.ability = a; run.swap = 0; run.count = {};
+  if (!st(c, w, a) && ageMonths(c) < 33) startAt(c, w, a, 1);
+  if (st(c, w, a)) return go("play");
+  run.mapQueue = [a]; run.mapDone = []; run.mapNext = "play";
+  go("mapping");
+}
+function enoughForToday() {
+  const S = run.session;
+  if (S && S.played.length) return go("done");
+  const sh = openSheet('<h2 class="sheet-title">גם לנסות זה משהו</h2><p class="center">יש ימים כאלה. לא נרשם כלום, והמשחקים יחכו לכם.</p><button class="btn btn-primary">נתראה מחר</button><button class="btn btn-soft">נושמים רגע ביחד</button>');
+  const [bye, breath] = $$(".btn", sh);
+  Sound.soft();
+  bye.onclick = () => go("home");
+  breath.onclick = () => openTool({ type: "breathe", label: "נושמים ביחד" }, "breathe");
 }
 const sunTrack = (n, total) => `<div class="suntrack" role="img" aria-label="משחק ${Math.min(n + 1, total)} מתוך ${total}">${Array.from({ length: total }, (_, i) => `<i class="${i < n ? "on" : i === n ? "now" : ""}"></i>`).join("")}</div>`;
 const sunNow = () => { const s = run.session; return s ? clamp(0.15 + (s.played.length / s.total) * 0.75, 0, 0.92) : 0.2; };
@@ -273,12 +338,12 @@ SCREENS.pick = (v) => {
   const pair = pickPair(), timers = [];
   v.innerHTML = `<div class="full">${landscape(w.theme, 430, 900, { sun: sunNow(), flowers: 12, horizon: 430, fit: "xMidYMid slice", id: "pick", sunX: 0.17, sunTop: 210 })}
     <div class="top clear">${backBtn("home")}${sunTrack(S.played.length, S.total)}</div>
-    <div class="pick-title"><h1>${S.played.length ? "ומה עכשיו?" : "ההפתעה שלך להיום!"}</h1><p>${pair.length > 1 ? `${esc(c.name)} ${g("{בוחר|בוחרת}")} קלף. ההחלטה ${g("{שלו|שלה}")}!` : "לחצו על הקלף"}</p></div>
+    <div class="pick-title"><h1>${S.played.length ? "ומה עכשיו?" : "ההפתעה שלכם להיום!"}</h1><p>${pair.length > 1 ? `${esc(c.name)} ${g("{בוחר|בוחרת}")} קלף. ההחלטה ${g("{שלו|שלה}")}!` : "לחצו על הקלף"}</p></div>
     <div class="picks n${pair.length}">${pair.map((a, i) => {
-      const s = st(c, w, a), rep = s.successes + 1;
+      const s = st(c, w, a), rep = s ? s.successes + 1 : 1;
       return `<button class="pcard" style="--i:${i}" aria-label="${gh(a.name)}"><span class="pc-in"><span class="pc-back"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="17"/>${Array.from({ length: 12 }, (_, k) => `<path d="M50 25v-9" transform="rotate(${k * 30} 50 50)"/>`).join("")}</svg></span>
-        <span class="pc-front"><span class="pc-scene"></span><b>${gh(a.short)}</b><small>${isDone(s) ? "סבב כיף, כבר הושלם" : `רמה ${s.level}, ניסיון מספר ${rep}`}</small>${!isDone(s) && rep === SUCCESSES_TO_ADVANCE ? "<em>הצלחה אחת ועולים רמה!</em>" : ""}</span></span></button>`;
-    }).join("")}</div><div class="pick-tofi"></div></div>`;
+        <span class="pc-front"><span class="pc-scene"></span><b>${gh(a.short)}</b><small>${!s ? "משחק חדש!" : isDone(s) ? "סבב כיף, כבר הושלם" : `רמה ${s.level}`}</small>${s && !isDone(s) && rep === SUCCESSES_TO_ADVANCE ? "<em>הצלחה אחת ועולים רמה!</em>" : ""}</span></span></button>`;
+    }).join("")}</div><div class="pick-acts"><button class="btn-pill" data-x="no">לא בא לנו, קלפים אחרים</button><button class="btn-pill" data-x="enough">מספיק להיום</button></div><div class="pick-tofi"></div></div>`;
   liveTofi($(".pick-tofi", v));
   wire(v);
   const cards = $$(".pcard", v);
@@ -295,9 +360,11 @@ SCREENS.pick = (v) => {
       Sound.good(); buzz(25);
       const r = el.getBoundingClientRect();
       Party.burst(r.left + r.width / 2, r.top + r.height / 2, 46);
-      timers.push(setTimeout(() => { run.ability = pair[i]; run.swap = 0; go("play"); }, REDUCED_MOTION ? 80 : 780));
+      timers.push(setTimeout(() => choose(pair[i]), REDUCED_MOTION ? 80 : 780));
     };
   });
+  $("[data-x=no]", v).onclick = () => { S.rejected.push(...pair.map((a) => a.id)); S.pair = null; Sound.whoosh(); go("pick", null, true); };
+  $("[data-x=enough]", v).onclick = enoughForToday;
   return () => timers.forEach(clearTimeout);
 };
 
@@ -308,36 +375,55 @@ SCREENS.play = (v) => {
   const x = a.game.variants[(s.reps + run.swap) % a.game.variants.length], S = run.session, done = isDone(s), T = THEMES[w.theme];
   const level = a.levels.find((l) => l.level === s.level), words = x.name + x.steps.join(" ");
   const arr = /עיגול|מעגל/.test(words) ? "circle" : /ריבוע|מרובע/.test(words) ? "square" : "row";
+  const tool = x.tool === undefined ? a.tool : x.tool, video = x.video || null;
   v.innerHTML = `<header class="stage" style="--deep:${T.deep}">${landscape(w.theme, 340, 300, { sun: sunNow(), count: 6, horizon: 178, flowers: 5, id: "play", sunX: 0.56 })}<div class="stage-scene"></div>
       <div class="top clear">${backBtn(S ? "pick" : "map")}${S ? sunTrack(S.played.length, S.total) : ""}<button class="round" data-x="info" aria-label="למה המשחק הזה טוב"><svg viewBox="0 0 24 24"><path d="M12 11v6M12 7.500v.01"/><circle cx="12" cy="12" r="9"/></svg></button></div></header>
     <section class="panel up play" style="--deep:${T.deep};--soft:${T.soft};--accent:${T.accent}">
       <p class="lvl"><span class="dots">${[1, 2, 3, 4, 5].map((l) => `<i class="${s.completedLevels.includes(l) ? "on" : l === s.level ? "now" : ""}"></i>`).join("")}</span>${done ? "סבב כיף" : `רמה ${s.level}`}</p>
       <h1>${gh(x.name)}</h1>
       <div class="say"><p>${gh(x.say)}</p><button class="say-btn round" aria-label="להקריא בקול" ${Voice.he ? "" : "hidden"}><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/></svg></button></div>
-      <div class="need"><b>מביאים:</b>${x.items.map((t) => `<span>${gh(t)}</span>`).join("")}</div>
-      <ol class="steps">${x.steps.map((t, i) => `<li class="rise" style="--i:${i}">${gh(t)}</li>`).join("")}</ol>
       <div class="target"><b>${done ? "את זה כבר השלמתם" : "הפעם מנסים"}</b><p>${gh(level.text)}</p></div>
-      ${a.safety ? `<p class="safe"><b>בטיחות:</b> ${gh(a.safety)}</p>` : ""}
-      <div class="helpers">${a.tool ? `<button class="helper tool"><span>${TOOL_ICONS[a.tool.type] || "✨"}</span><b>${gh(a.tool.label || TOOL_NAMES[a.tool.type])}</b></button>` : ""}${a.game.variants.length > 1 ? '<button class="helper swap"><span>🔀</span><b>משחק אחר</b></button>' : ""}</div>
+      <div class="need"><b>מביאים:</b>${x.items.map((t) => `<span>${gh(t)}</span>`).join("")}</div>
+      ${ageMonths(c) < 36 ? '<p class="safe">מתחת לגיל 3: בלי חלקים קטנים, ותמיד לידכם.</p>' : ""}${a.safety ? `<p class="safe"><b>בטיחות:</b> ${gh(a.safety)}</p>` : ""}
+      <ol class="steps">${x.steps.map((t, i) => `<li class="rise" style="--i:${i}">${gh(t)}</li>`).join("")}</ol>
+      ${video ? '<button class="helper watch"><span>▶️</span><b>ככה זה נראה</b></button>' : ""}
       <details class="tip"><summary>קשה? יש לנו טריק</summary><p>${gh(a.tip)}</p></details>
-    </section><div class="cta"><button class="btn btn-primary did">עשינו!</button></div>`;
+      <div class="playlinks">${a.game.variants.length > 1 ? '<button class="btn-chip swap">אותו משחק, רעיון אחר</button>' : ""}${S ? '<button class="btn-chip" data-x="no">לא בא לנו, קלף אחר</button><button class="btn-chip" data-x="enough">מספיק להיום</button>' : ""}</div>
+    </section><div class="cta ${tool ? "duo" : ""}">${tool ? `<button class="helper tool" aria-label="${gh(tool.label || TOOL_NAMES[tool.type])}"><span>${TOOL_ICONS[tool.type] || "✨"}</span><b>${gh(tool.label || TOOL_NAMES[tool.type])}</b></button>` : ""}<button class="btn btn-primary did">עשינו!</button></div>`;
   const stage = mountScene($(".stage-scene", v), a.game.category, { theme: w.theme, arr });
   $(".stage-scene", v).onclick = (e) => { stage.item.time = 0; Sound.boing(); Party.hearts(e.clientX, e.clientY, 4); };
   wire(v);
   $(".say-btn", v).onclick = () => Voice.say(g(x.say));
   $("[data-x=info]", v).onclick = () => openSheet(`<h2 class="sheet-title">${gh(a.name)}</h2><p>${gh(a.why)}</p><p class="fine">Afternoon היא כלי להעשרה ולמשחק, לא לאבחון. אם משהו בהתפתחות מעסיק אתכם, דברו עם טיפת חלב, עם רופא הילדים או עם הגננת.</p>`);
-  const swap = $(".swap", v), tool = $(".tool", v);
-  if (swap) swap.onclick = () => { run.swap++; Sound.whoosh(); go("play", null, true); };
-  if (tool) tool.onclick = () => openTool(a);
-  $(".did", v).onclick = () => { Sound.pop(); buzz(20); askHow(a); };
+  const on = (q, f) => { const b = $(q, v); if (b) b.onclick = f; };
+  on(".swap", () => { run.swap++; run.count = {}; Sound.whoosh(); go("play", null, true); });
+  on(".tool", () => openTool(tool, a.game.category));
+  on(".watch", () => openVideo(video, x.name));
+  on("[data-x=no]", () => { S.rejected.push(a.id); S.pair = null; Sound.whoosh(); go("pick"); });
+  on("[data-x=enough]", enoughForToday);
+  on(".did", () => { Sound.pop(); buzz(20); askHow(a); });
+  Awake.on();
+  return () => Awake.off();
 };
 
-function openTool(a) {
-  const key = child().id + ":" + a.id;
-  const sh = openSheet(`<h2 class="sheet-title">${gh(a.tool.label || TOOL_NAMES[a.tool.type])}</h2><div class="tool-host t-${a.tool.type}"></div>`, "toolsheet");
+/* short silent example clip, only on request. variant.video = { src, poster } in content.json */
+function openVideo(clip, name) {
+  const sh = openSheet(`<h2 class="sheet-title">${gh(name)}</h2><video class="clip" src="${esc(clip.src)}" ${clip.poster ? `poster="${esc(clip.poster)}"` : ""} muted playsinline autoplay preload="metadata"></video><button class="btn btn-primary">הבנו, משחקים!</button>`);
+  const vid = $("video", sh);
+  let plays = 0;
+  vid.onended = () => { if (++plays < 2) vid.play(); };
+  vid.onclick = () => { if (vid.paused) vid.play(); else vid.pause(); };
+  $(".btn", sh).onclick = () => closeSheet();
+}
+
+function openTool(tool, category) {
+  const a = run.ability, id = (a ? a.id : "free") + ":" + (tool.label || tool.type), key = child().id + ":" + id;
+  const sh = openSheet(`<h2 class="sheet-title">${gh(tool.label || TOOL_NAMES[tool.type])}</h2><div class="tool-host t-${tool.type}"></div>`, "toolsheet");
   Sound.pop();
-  sheetClean = Tools[a.tool.type]($(".tool-host", sh), a.tool, {
-    g,
+  sheetClean = Tools[tool.type]($(".tool-host", sh), tool, {
+    g, category,
+    count: run.count[id] || 0,
+    setCount: (n) => { run.count[id] = n; remember(); },
     best: () => state.best[key] || 0,
     saveBest: (n) => { if (n > (state.best[key] || 0)) { state.best[key] = n; save(); } },
   }) || null;
@@ -359,21 +445,46 @@ function askHow(a) {
     return Ticker.add(svg, (t, dt) => r.pose(t, dt, Object.assign({ y: k === "clear" ? Math.abs(Math.sin(t * 5)) * 7 : 0 }, p)));
   });
   sheetClean = () => items.forEach((i) => Ticker.remove(i));
-  $$(".how", sh).forEach((b) => (b.onclick = () => finishPlay(a, b.dataset.k)));
+  // an excited double tap on the button must not answer the question
+  const ready = performance.now() + 480;
+  $$(".how", sh).forEach((b) => (b.onclick = () => { if (performance.now() > ready) finishPlay(a, b.dataset.k); }));
 }
 
 function finishPlay(a, result) {
-  const c = child(), S = run.session, before = bloom(c), r = record(c, run.world, a, result);
+  const c = child(), w = run.world, before = bloom(c), snap = JSON.stringify(state), snapS = JSON.stringify(run.session);
+  const r = record(c, w, a, result), S = run.session;
+  const mine = (state.badges[c.id] = state.badges[c.id] || []);
+  const extra = content.badges.filter((b) => b.type === "special" && (b.on === "first-game" || b.on === w.id) && !mine.includes(b.id));
+  extra.forEach((b) => mine.push(b.id));
+  if (S) { S.played.push(a.id); S.results.push(r.type); S.pair = null; }
+  run.count = {};
+  save();
   closeSheet(true);
-  if (S) { S.played.push(a.id); S.results.push(r.type); }
-  celebrate(a, r, before < bloom(c), () => {
+  if (S) remember();
+  const next = () => {
+    if (extra.length) return showSticker(extra.shift(), next);
     run.swap = 0;
-    if (!S) return r.type === "badge" ? go("map") : go("play", null, true);
+    if (!S) return go("map");
     go(S.played.length >= S.total ? "done" : "pick");
+  };
+  celebrate(a, r, before < bloom(c), next, () => {
+    // "oops": everything goes back to the moment before the answer
+    state = JSON.parse(snap); run.session = JSON.parse(snapS); save(); hideOverlay(); askHow(a);
   });
 }
+/* a sticker for a first: first game ever, first game in each world */
+function showSticker(b, next) {
+  const o = $("#overlay");
+  o.className = "p-badge";
+  o.innerHTML = `<div class="ov-rays"></div><div class="ov-in"><div class="sticker big"><span>${b.icon}</span></div><h1>מדבקה ראשונה כזאת!</h1><h2>${esc(b.name)}</h2><p>היא כבר באלבום שלכם</p><button class="btn btn-light">ממשיכים</button></div>`;
+  o.hidden = false; $("#app").inert = true;
+  Sound.win(); Party.burst(innerWidth / 2, innerHeight * 0.36, 110);
+  const btn = $(".btn", o);
+  btn.focus({ preventScroll: true });
+  btn.onclick = () => { Sound.tap(); hideOverlay(); next(); };
+}
 
-function celebrate(a, r, grew, next) {
+function celebrate(a, r, grew, next, oops) {
   const c = child(), b = badgeOf(a), o = $("#overlay"), left = SUCCESSES_TO_ADVANCE - st(c, run.world, a).successes;
   const M = {
     badge: ["מדבקה חדשה!", "כל חמש הרמות מאחוריכם"],
@@ -385,8 +496,8 @@ function celebrate(a, r, grew, next) {
   }[r.type];
   const big = r.type === "badge" || r.type === "level", soft = r.type === "again" || r.type === "support";
   o.className = `p-${r.type}${soft ? " soft" : ""}`;
-  o.innerHTML = `<div class="ov-rays"></div><div class="ov-in">${r.type === "badge" ? `<div class="sticker big"><span>${b.icon}</span></div>` : '<div class="ov-tofi"></div>'}<h1>${esc(M[0])}</h1>${r.type === "badge" ? `<h2>${esc(b.name)}</h2>` : ""}<p>${esc(M[1])}</p>${grew ? '<p class="grew">ראיתם? טופי צמח!</p>' : ""}<button class="btn btn-light">ממשיכים</button>${r.type === "badge" ? '<button class="btn-link light" data-x="share">לשתף את המדבקה</button>' : ""}</div>`;
-  o.hidden = false;
+  o.innerHTML = `<div class="ov-rays"></div><div class="ov-in">${r.type === "badge" ? `<div class="sticker big"><span>${b.icon}</span></div>` : '<div class="ov-tofi"></div>'}<h1>${esc(M[0])}</h1>${r.type === "badge" ? `<h2>${esc(b.name)}</h2>` : ""}<p>${esc(M[1])}</p>${grew ? '<p class="grew">ראיתם? טופי צמח!</p>' : ""}<button class="btn btn-light">ממשיכים</button><div class="ov-links">${r.type === "badge" ? '<button class="btn-link light" data-x="share">לשתף את המדבקה</button>' : !run.session ? '<button class="btn-link light" data-x="again">עוד פעם</button>' : ""}<button class="btn-link light" data-x="oops">אופס, טעיתי</button></div></div>`;
+  o.hidden = false; $("#app").inert = true;
   const t = $(".ov-tofi", o);
   if (t) mountScene(t, soft ? "breathe" : "cheer", { bloom: bloom(c), box: soft ? "70 20 200 190" : "60 0 220 210", label: "טופי" });
   soft ? Sound.soft() : big ? Sound.win() : Sound.good();
@@ -394,7 +505,10 @@ function celebrate(a, r, grew, next) {
   if (big) setTimeout(() => Party.rain(90), 350);
   const btn = $(".btn", o), sh = $("[data-x=share]", o);
   btn.focus({ preventScroll: true });
-  btn.onclick = () => { Sound.tap(); o.hidden = true; o.innerHTML = ""; next(); };
+  btn.onclick = () => { Sound.tap(); hideOverlay(); next(); };
+  $("[data-x=oops]", o).onclick = () => { Sound.soft(); oops(); };
+  const again = $("[data-x=again]", o);
+  if (again) again.onclick = () => { run.swap = 0; Sound.good(); go("play", null, true); };
   if (sh) sh.onclick = () => shareBadge(b);
 }
 const shareBadge = (b) => {
@@ -403,21 +517,52 @@ const shareBadge = (b) => {
 };
 
 /* ================= sunset ================= */
+/* tomorrow's card comes from the world you met least this week */
+function dealTomorrow(c) {
+  const from = dayKey(weekStart()), n = (w) => logOf(c).filter((x) => x.w === w.id && x.d >= from).length;
+  const w = content.worlds.slice().sort((a, b) => n(a) - n(b))[0];
+  const a = shuffle(openAbilities(c, w).filter((x) => !isDone(st(c, w, x))))[0] || openAbilities(c, w)[0];
+  state.next[c.id] = { w: w.id, a: a.id, d: dayKey() };
+  save();
+  return { w, a };
+}
+function waitingCard(c) {
+  const n = state.next[c.id];
+  if (!n || n.d === dayKey()) return null;
+  const w = world(n.w), a = w && abilityById(w, n.a);
+  return a ? { w, a } : null;
+}
+
 SCREENS.done = (v) => {
   const c = child(), w = run.world, S = run.session;
   if (!S) return go("home", null, true);
-  const n = S.played.length, up = S.results.filter((r) => r === "level" || r === "badge").length;
-  run.session = null;
-  v.innerHTML = `<div class="full">${landscape(w.theme, 430, 900, { sun: 0.96, flowers: 6 + n * 5, horizon: 470, fit: "xMidYMid slice", id: "done", sunX: 0.5, sunR: 0.17 })}
-    <div class="pick-title"><h1>השמש שוקעת.<br>איזה אחר צהריים!</h1><p>${n === 1 ? "משחק אחד ביחד" : n === 2 ? "שני משחקים ביחד" : `${n} משחקים ביחד`}${up === 1 ? ", ועלייה אחת ברמה" : up ? `, ו־${up} עליות ברמה` : ""}. צמחו לכם פרחים חדשים בעולם.</p></div>
+  const n = S.played.length, up = S.results.filter((r) => r === "level" || r === "badge").length, tom = dealTomorrow(c);
+  run.session = null; run.ability = null;
+  v.innerHTML = `<div class="full sunset">${landscape(w.theme, 430, 900, { sun: 0.96, flowers: 6 + n * 5, horizon: 470, fit: "xMidYMid slice", id: "done", sunX: 0.5, sunR: 0.17 })}
+    <div class="pick-title"><h1>השמש שוקעת.<br>איזה אחר צהריים!</h1><p>${n === 1 ? "משחק אחד ביחד" : n === 2 ? "שני משחקים ביחד" : `${n} משחקים ביחד`}${up === 1 ? ", ועלייה אחת ברמה" : up ? `, ו־${up} עליות ברמה` : ""}</p></div>
     <div class="pick-tofi mid"></div>
-    <div class="done-acts">${weekRow(c)}<button class="btn btn-primary" data-to="home">נתראה מחר</button><button class="btn btn-ghost" data-x="share">לשתף את הרגע</button></div></div>`;
+    <div class="done-acts">
+      <form class="quote"><label for="qt">המשפט של היום</label><p>${g("{אמר|אמרה}")} משהו מצחיק או מתוק? שמרו אותו כאן.</p><div><input id="qt" maxlength="90" autocomplete="off" placeholder="מה ${esc(c.name)} ${g("{אמר|אמרה}")}?" /><button class="btn-chip">שמירה</button></div></form>
+      <div class="tomorrow"><span class="mini-card"></span><span><small>מחר מחכה לכם</small><b>${gh(tom.a.short)}</b></span></div>
+      <button class="btn btn-primary" data-to="home">נתראה מחר</button><button class="btn btn-ghost" data-x="share">לשתף את הרגע</button></div></div>`;
   liveTofi($(".pick-tofi", v), "sleep");
   wire(v);
   const t = setTimeout(() => { Sound.win(); Party.rain(70); }, 300);
-  $("[data-x=share]", v).onclick = () => Share.open({ theme: w.theme, sun: 0.92, icon: "🌇", kicker: "אחרי הגן, אצלנו בסלון", title: n === 1 ? "שיחקנו ביחד" : n === 2 ? "שני משחקים ביחד" : `${n} משחקים ביחד`, text: `היום טיילנו ב${w.name}. בלי מסך, ועם הרבה צחוק.`, bloom: bloom(c), invite: "שיחקנו היום ביחד עם Afternoon: משחקים קצרים לבית, לגיל 3 עד 4. באים גם?" });
+  let quote = "";
+  $(".quote", v).onsubmit = (e) => {
+    e.preventDefault();
+    const text = $("#qt").value.trim();
+    if (!text) return;
+    quote = text;
+    (state.quotes[c.id] = state.quotes[c.id] || []).push({ d: dayKey(), t: text });
+    save(); Sound.good(); Party.hearts(innerWidth / 2, innerHeight * 0.6, 10);
+    $(".quote", v).innerHTML = `<p class="kept">״${esc(text)}״</p><small>נשמר באלבום שלכם, רק במכשיר הזה</small>`;
+    $("[data-x=share]", v).textContent = "לשתף את המשפט";
+  };
+  $("[data-x=share]", v).onclick = () => quote ? shareQuote(quote, w.theme) : Share.open({ theme: w.theme, sun: 0.92, icon: "🌇", kicker: "אחרי הגן, אצלנו בסלון", title: n === 1 ? "שיחקנו ביחד" : n === 2 ? "שני משחקים ביחד" : `${n} משחקים ביחד`, text: `היום טיילנו ב${w.name}. בלי מסך, ועם הרבה צחוק.`, bloom: bloom(c), invite: "שיחקנו היום ביחד עם Afternoon: משחקים קצרים לבית, לגיל 3 עד 4. באים גם?" });
   return () => clearTimeout(t);
 };
+const shareQuote = (t, theme) => Share.open({ theme, sun: 0.8, icon: "💬", kicker: "המשפט של היום", title: `״${t}״`, text: "נאמר בסלון, באמצע משחק.", bloom: bloom(child()), invite: `״${t}״ (המשפט של היום, מתוך משחק ב־Afternoon)` });
 
 function weekRow(c) {
   const start = weekStart(), days = playedDays(c), today = dayKey();
@@ -439,8 +584,8 @@ SCREENS.home = (v) => {
   const days = playedDays(c), today = days.has(dayKey()), ch = weekChallenge();
   v.innerHTML = `<header class="hero mid">${landscape("village", 430, 400, { sun: today ? 0.75 : 0.2, flowers: 8 + Math.min(20, days.size * 2), horizon: 215 })}
       <button class="who" data-to="children" aria-label="החלפת ילד או ילדה"><span>${esc(c.avatar || "🦊")}</span>${esc(c.name)}</button><div class="hero-tofi"></div></header>
-    <section class="panel up"><h1>${today ? "כבר שיחקתם היום!" : "מוכנים לשחק?"}</h1>${weekRow(c)}
-      <button class="btn btn-primary" data-to="day">${today ? "עוד משחק אחד" : "מתחילים את אחר הצהריים"}</button>
+    <section class="panel up"><h1>${today ? "שיחקתם היום. נתראה מחר!" : "מוכנים לשחק?"}</h1>${weekRow(c)}
+      <button class="btn ${today ? "btn-soft" : "btn-primary"}" data-to="day">${today ? "בכל זאת, עוד משחק אחד" : "מתחילים את אחר הצהריים"}</button>
       <h2>העולמות של ${esc(c.name)}</h2>
       <div class="worlds">${content.worlds.map((w, i) => {
         const p = worldPct(c, w), fresh = unmapped(c, w).length === abilitiesOf(w, c).length;
@@ -456,15 +601,16 @@ SCREENS.home = (v) => {
 /* ================= journey map ================= */
 SCREENS.map = (v) => {
   const c = child(), w = run.world, T = THEMES[w.theme], all = abilitiesOf(w, c), open = openAbilities(c, w), pct = worldPct(c, w);
-  run.session = null;
-  const states = all.map((a) => { const s = st(c, w, a); return !s ? "new" : isDone(s) ? "completed" : open.includes(a) ? "active" : "locked"; });
+  run.session = null; run.ability = null;
+  const later = windowFor(w, c).next, fresh = unmapped(c, w).length;
+  const states = all.map((a) => { const s = st(c, w, a); return !s ? (open.includes(a) ? "new" : "locked") : isDone(s) ? "completed" : open.includes(a) ? "active" : "locked"; });
   // every few games grow another flower next to the station
   const map = journeyMap(w.theme, all.length, { growth: all.map((a) => { const s = st(c, w, a); return s ? Math.min(5, Math.ceil(s.reps / 2) + (isDone(s) ? 2 : 0)) : 0; }) });
   let cur = states.findIndex((z) => z === "active" || z === "new");
   if (cur < 0) cur = all.length - 1;
   const at = (p) => `left:${(p.x / map.W) * 100}%;top:${(p.y / map.H) * 100}%`;
   v.innerHTML = `<div class="map-top" style="--deep:${T.deep}">${backBtn("home")}<div><h1>${esc(w.name)}</h1><div class="bar"><i style="width:${pct}%"></i></div></div><span>${pct}%</span></div>
-    <div class="map-wrap" style="--deep:${T.deep};--accent:${T.accent}">${map.svg}
+    <div class="map-wrap" style="--deep:${T.deep};--accent:${T.accent}">${map.svg}<div class="map-acts">${later ? '<button class="btn-pill" data-x="next">נפתח שביל חדש!</button>' : ""}${fresh ? `<button class="btn-pill" data-x="full">לשאלון ההיכרות (${fresh === 1 ? "שאלה אחת" : fresh + " שאלות"})</button>` : ""}</div>
       ${all.map((a, i) => { const s = st(c, w, a), z = states[i]; return `<button class="station ${z}" style="${at(map.pts[i])};--i:${i}" data-i="${i}" aria-label="${gh(a.name)}, ${{ completed: "הושלם", active: "פתוח", locked: "ייפתח בהמשך", new: "עוד לא הכרנו" }[z]}"><span class="st-ring" style="--p:${s ? s.completedLevels.length * 20 : 0}"></span><span class="st-btn">${z === "locked" ? '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2.500"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>' : badgeOf(a).icon}</span><span class="st-label">${gh(a.short)}</span></button>`; }).join("")}
       <div class="map-tofi" style="${at(map.pts[cur])};--side:${map.pts[cur].x > map.W / 2 ? -1 : 1}"></div></div>`;
   liveTofi($(".map-tofi", v), "idle", "105 62 130 145");
@@ -474,6 +620,13 @@ SCREENS.map = (v) => {
   for (let d = 0; d < k; d += 16) dash.push(1, 15);
   walked.setAttribute("stroke-dasharray", dash.concat([0, L * 2]).join(" "));
   wire(v);
+  const full = $("[data-x=full]", v), nx = $("[data-x=next]", v);
+  if (full) full.onclick = () => { run.mapQueue = unmapped(c, w); run.mapDone = []; run.mapNext = "map"; Sound.pop(); go("mapping"); };
+  if (nx) nx.onclick = () => {
+    const sh = openSheet('<h2 class="sheet-title">נפתח שביל חדש!</h2><p class="center">משחקים לשלב הבא מחכים לכם. המדבקות שלכם נשארות באלבום, והשביל הזה יוחלף בחדש.</p><button class="btn btn-primary">עוברים לשביל החדש</button><button class="btn btn-soft">נשארים כאן עוד קצת</button>'), [yes, no] = $$(".btn", sh);
+    yes.onclick = () => { moveToNextWindow(w, c); Sound.win(); Party.rain(80); go("map"); };
+    no.onclick = () => closeSheet();
+  };
   $$(".station", v).forEach((b) => (b.onclick = () => stationSheet(all[+b.dataset.i], states[+b.dataset.i])));
   requestAnimationFrame(() => { const s = $(`.station[data-i="${cur}"]`, v); if (s) s.scrollIntoView({ block: "center" }); });
 };
@@ -483,8 +636,8 @@ function stationSheet(a, z) {
   const head = (off) => `<div class="st-head"><div class="sticker ${off ? "off" : ""}"><span>${b.icon}</span></div><h2 class="sheet-title">${gh(a.name)}</h2></div>`;
   if (z === "new") {
     Sound.pop();
-    const sh = openSheet('<h2 class="sheet-title">קודם נכיר</h2><p class="center">כמה שאלות קצרות, ונדע באיזו רמה להתחיל בעולם הזה.</p><button class="btn btn-primary">לשאלות</button>');
-    $(".btn", sh).onclick = () => enterWorld(run.world);
+    const sh = openSheet(`${head(true)}<p class="center">${gh(a.why)}</p><button class="btn btn-primary">שאלה אחת ומשחקים</button>`);
+    $(".btn", sh).onclick = () => { Sound.good(); choose(a); };
     return;
   }
   if (z === "locked") { Sound.soft(); openSheet(head(true) + '<p class="center">התחנה תיפתח כשתשלימו אחת מהתחנות הפתוחות.</p>'); return; }
@@ -492,7 +645,7 @@ function stationSheet(a, z) {
   const sh = openSheet(`${head(z !== "completed")}
     <div class="levels">${a.levels.map((l) => { const on = s.completedLevels.includes(l.level), now = !on && l.level === s.level; return `<div class="level ${on ? "on" : now ? "now" : ""}"><i>${on ? "✓" : l.level}</i><p>${gh(l.text)}${now ? `<small>${s.successes} מתוך ${SUCCESSES_TO_ADVANCE} הצלחות ברמה הזו</small>` : ""}</p></div>`; }).join("")}</div>
     <button class="btn btn-primary">משחקים בזה עכשיו</button>`, "tallsheet");
-  $(".btn", sh).onclick = () => { run.ability = a; run.swap = 0; Sound.good(); go("play"); };
+  $(".btn", sh).onclick = () => { Sound.good(); choose(a); };
 }
 
 /* ================= stickers ================= */
@@ -502,8 +655,12 @@ SCREENS.badges = (v) => {
     const now = abilitiesOf(w, c), extra = w.ageWindows.flatMap((x) => x.abilities).filter((a) => mine.includes(a.badgeId) && !now.includes(a));
     return `<section class="album" style="--deep:${THEMES[w.theme].deep};--soft:${THEMES[w.theme].soft}"><h2>${esc(w.name)}</h2><div class="stickers">${now.concat(extra).map((a) => { const b = badgeOf(a), on = mine.includes(b.id); return `<button class="stk ${on ? "" : "off"}" data-a="${a.id}" data-w="${w.id}"><div class="sticker ${on ? "" : "off"}"><span>${b.icon}</span></div><small>${on ? esc(b.name) : gh(a.short)}</small></button>`; }).join("")}</div></section>`;
   });
-  v.innerHTML = `<div class="top mid"><h1>אלבום המדבקות</h1></div><p class="lead center">${mine.length === 0 ? "המדבקה הראשונה מחכה בסוף רמה 5" : mine.length === 1 ? "מדבקה אחת באוסף" : `${mine.length} מדבקות באוסף`}</p>${groups.join("")}`;
-  $$(".stk", v).forEach((el) => (el.onclick = () => {
+  const special = content.badges.filter((b) => b.type === "special"), quotes = (state.quotes[c.id] || []).slice().reverse();
+  groups.unshift(`<section class="album firsts"><h2>פעם ראשונה</h2><div class="stickers">${special.map((b) => { const on = mine.includes(b.id); return `<div class="stk ${on ? "" : "off"}"><div class="sticker ${on ? "" : "off"}"><span>${b.icon}</span></div><small>${esc(b.name)}</small></div>`; }).join("")}</div></section>`);
+  if (quotes.length) groups.unshift(`<section class="album quotes"><h2>המשפטים שלנו</h2>${quotes.slice(0, 40).map((q, i) => `<button data-q="${i}"><b>״${esc(q.t)}״</b><small>${q.d.split("-").reverse().map(Number).slice(0, 2).join(".")}</small></button>`).join("")}</section>`);
+  v.innerHTML = `<div class="top mid"><h1>האלבום שלנו</h1></div><p class="lead center">${mine.length === 0 ? "המדבקה הראשונה מחכה אחרי המשחק הראשון" : mine.length === 1 ? "מדבקה אחת באוסף" : `${mine.length} מדבקות באוסף`}</p>${groups.join("")}`;
+  $$("[data-q]", v).forEach((b) => (b.onclick = () => shareQuote(quotes[+b.dataset.q].t, content.worlds[+b.dataset.q % 5].theme)));
+  $$("button.stk", v).forEach((el) => (el.onclick = () => {
     const a = abilityById(world(el.dataset.w), el.dataset.a), b = badgeOf(a), on = mine.includes(b.id);
     const sh = openSheet(`<div class="st-head"><div class="sticker big ${on ? "" : "off"}"><span>${b.icon}</span></div><h2 class="sheet-title">${esc(b.name)}</h2></div><p class="center">${on ? gh(a.name) : `המדבקה נפתחת כשמשלימים את כל חמש הרמות של "${gh(a.short)}".`}</p>${on ? '<button class="btn btn-primary">לשתף את המדבקה</button>' : ""}`);
     on ? Sound.good() : Sound.soft();
@@ -528,7 +685,7 @@ SCREENS.challenge = (v, id) => {
   const stage = mountScene($(".stage-scene", v), h.category, { theme: h.theme });
   $(".stage-scene", v).onclick = () => { stage.item.time = 0; Sound.boing(); };
   wire(v);
-  const card = (did) => Share.open({ theme: h.theme, icon: h.icon, kicker: did ? "עשינו את אתגר השבוע!" : "אתגר השבוע", title: h.title, text: did ? "עכשיו תורכם. מי במשפחה הכי טוב בזה?" : h.text, bloom: child() ? bloom(child()) : 1, hash: "#challenge-" + h.id, invite: `${did ? "עשינו את האתגר" : "מזמינים אתכם לאתגר"} "${h.title}" ${h.icon} עכשיו תורכם!` });
+  const card = (did) => Share.open({ theme: h.theme, icon: h.icon, kicker: did ? "עשינו את אתגר השבוע!" : "אתגר השבוע", title: h.title, text: did ? "עכשיו תורכם. מי במשפחה הכי טוב בזה?" : h.text, bloom: child() ? bloom(child()) : 1, hash: "#challenge-" + h.id, invite: `${did ? "עשינו את האתגר" : "מזמינים אתכם לאתגר"} "${h.title}" ${h.icon}. עכשיו תורכם!` });
   let t;
   $("[data-x=did]", v).onclick = () => { state.challenges[key] = true; save(); Sound.win(); Party.burst(innerWidth / 2, innerHeight / 3, 120); Party.rain(80); clearTimeout(t); t = setTimeout(() => card(true), 900); };
   $("[data-x=invite]", v).onclick = () => card(false);
@@ -541,7 +698,7 @@ SCREENS.settings = (v) => {
     <section class="set"><label class="switch"><span><b>צלילים</b><small>מנגינות קצרות ואפקטים</small></span><input type="checkbox" id="snd" ${state.settings.sound ? "checked" : ""}><i></i></label></section>
     <section class="set"><h2>הילדים</h2>${state.children.map((c) => `<div class="set-kid"><span class="kid-av">${esc(c.avatar || "🦊")}</span><span><b>${esc(c.name)}</b><small>${ageText(c)}</small></span><button class="btn-chip" data-e="${esc(c.id)}">עריכה</button><button class="btn-chip warn" data-d="${esc(c.id)}">מחיקה</button></div>`).join("")}<button class="btn btn-soft" data-to="addchild">הוספת ילד או ילדה</button></section>
     <section class="set"><h2>גיבוי</h2><p>הכול נשמר רק במכשיר הזה. לפני שמחליפים טלפון, מעתיקים את הגיבוי ומדביקים אותו במכשיר החדש.</p><div class="two"><button class="btn btn-soft" data-x="out">יצירת גיבוי</button><button class="btn btn-soft" data-x="in">שחזור</button></div></section>
-    <section class="set"><h2>חשוב לדעת</h2><p>Afternoon היא כלי להעשרה ולמשחק. היא לא כלי אבחון, לא טיפול ולא תחליף לייעוץ מקצועי. כל ילד מתפתח בקצב שלו. אם משהו מעסיק אתכם, דברו עם טיפת חלב, עם רופא הילדים או עם הגננת.</p><p>משחקים תמיד לצד הילדים, ולפי הערות הבטיחות שבכל משחק.</p></section>`;
+    <section class="set"><h2>חשוב לדעת</h2><p>Afternoon היא כלי להעשרה ולמשחק. היא לא כלי אבחון, לא טיפול ולא תחליף לייעוץ מקצועי. כל ילד וכל ילדה מתפתחים בקצב שלהם. אם משהו מעסיק אתכם, דברו עם טיפת חלב, עם רופא הילדים או עם הגננת.</p><p>משחקים תמיד לצד הילדים, ולפי הערות הבטיחות שבכל משחק.</p></section>`;
   wire(v);
   $("#snd").onchange = (e) => { state.settings.sound = Sound.on = e.target.checked; save(); Sound.good(); };
   $$("[data-e]", v).forEach((b) => (b.onclick = () => go("addchild", state.children.find((c) => c.id === b.dataset.e))));
@@ -552,7 +709,7 @@ SCREENS.settings = (v) => {
     no.onclick = () => closeSheet();
     yes.onclick = () => {
       state.children = state.children.filter((x) => x.id !== c.id);
-      ["progress", "badges", "log"].forEach((k) => delete state[k][c.id]);
+      ["progress", "badges", "log", "next", "quotes", "win"].forEach((k) => delete state[k][c.id]);
       Object.keys(state.best).forEach((k) => k.startsWith(c.id + ":") && delete state.best[k]);
       if (state.activeChildId === c.id) state.activeChildId = (state.children[0] || {}).id || null;
       save();
@@ -590,10 +747,9 @@ async function init() {
   Sound.on = state.settings.sound;
   try { content = await (await fetch("content.json")).json(); }
   catch (e) { $("#view").innerHTML = '<p class="note" style="margin:40px 20px">לא הצלחנו לטעון את המשחקים. בדקו את החיבור ורעננו את הדף.</p>'; return; }
-  const m = /^#challenge-([\w-]+)$/.exec(location.hash);
-  if (m && content.challenges.some((c) => c.id === m[1])) go("challenge", m[1], true);
-  else go(child() ? "day" : "children", null, true);
-  pushStep();
+  const id = challengeInHash();
+  if (id) go("challenge", id, true);
+  else if (!resume()) go(child() ? "day" : "children", null, true);
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 init();

@@ -34,6 +34,9 @@ function loadState() {
   s.log = s.log || {};
   s.best = s.best || {};
   s.challenges = s.challenges || {};
+  s.next = s.next || {}; // the card that waits for tomorrow, per child
+  s.quotes = s.quotes || {}; // "sentence of the day", per child
+  s.win = s.win || {}; // age window the parent moved on to, per child and world
   s.settings = Object.assign({ sound: true }, s.settings);
   return s;
 }
@@ -53,9 +56,20 @@ function ageText(c) {
 
 /* ---------- content access ---------- */
 const world = (id) => content.worlds.find((w) => w.id === id);
-function abilitiesOf(w, c) {
+/* A child who grows into the next age window keeps the path they are on until
+   it is finished or the parent chooses to move on, so progress never vanishes. */
+function windowFor(w, c) {
   const wins = w.ageWindows.slice().sort((a, b) => a.ageWindowMonths - b.ageWindowMonths);
-  return wins.reduce((p, x) => (ageMonths(c) >= x.ageWindowMonths ? x : p), wins[0]).abilities;
+  const byAge = wins.reduce((p, x) => (ageMonths(c) >= x.ageWindowMonths ? x : p), wins[0]);
+  const chosen = (state.win[c.id] || {})[w.id] || 0;
+  const mine = (prog(c, w).abilities);
+  const started = wins.find((x) => x.ageWindowMonths < byAge.ageWindowMonths && x.ageWindowMonths >= chosen && x.abilities.some((a) => mine[a.id]));
+  return { now: started || byAge, next: started ? byAge : null };
+}
+const abilitiesOf = (w, c) => windowFor(w, c).now.abilities;
+function moveToNextWindow(w, c) {
+  const n = windowFor(w, c).next;
+  if (n) { (state.win[c.id] = state.win[c.id] || {})[w.id] = n.ageWindowMonths; save(); }
 }
 const abilityById = (w, id) => w.ageWindows.flatMap((x) => x.abilities).find((a) => a.id === id);
 const badgeOf = (a) => content.badges.find((b) => b.id === a.badgeId) || { icon: "⭐", name: a.name };
@@ -74,14 +88,27 @@ function prog(c, w) {
 const st = (c, w, a) => prog(c, w).abilities[a.id];
 const isDone = (s) => !!s && s.completedLevels.includes(5);
 const unmapped = (c, w) => abilitiesOf(w, c).filter((a) => !st(c, w, a));
+/* first meeting with an ability: the parent's answer sets where to start */
+function startAt(c, w, a, level) {
+  const done = [];
+  for (let l = 1; l < level; l++) done.push(l);
+  prog(c, w).abilities[a.id] = { level, granted: level - 1, successes: 0, struggles: 0, tapsAtLevel: 0, reps: 0, completedLevels: done };
+  save();
+}
 /* three stations are open at a time; each finished one opens the next */
 function openAbilities(c, w) {
-  const all = abilitiesOf(w, c).filter((a) => st(c, w, a));
+  const all = abilitiesOf(w, c);
   return all.slice(0, OPEN_WINDOW_SIZE + all.filter((a) => isDone(st(c, w, a))).length);
 }
+/* levels won by playing, out of the levels there are to win. Levels granted by the questionnaire do not count. */
 function worldPct(c, w) {
-  const all = abilitiesOf(w, c);
-  return Math.round((all.filter((a) => isDone(st(c, w, a))).length / all.length) * 100);
+  let won = 0, all = 0;
+  abilitiesOf(w, c).forEach((a) => {
+    const s = st(c, w, a), granted = s ? s.granted || 0 : 0;
+    all += 5 - granted;
+    won += s ? Math.max(0, s.completedLevels.length - granted) : 0;
+  });
+  return Math.round((won / all) * 100);
 }
 const logOf = (c) => (state.log[c.id] = state.log[c.id] || []);
 const playedDays = (c) => new Set(logOf(c).map((x) => x.d));
