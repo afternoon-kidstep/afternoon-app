@@ -44,6 +44,8 @@ function save() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* private mode: keep playing in memory */ }
 }
 
+const canStore = () => { try { localStorage.setItem("afternoonTest", "1"); localStorage.removeItem("afternoonTest"); return true; } catch (e) { return false; } };
+
 /* ---------- children ---------- */
 function ageMonths(c) {
   if (c.birth) { const n = new Date(); return Math.max(0, (n.getFullYear() - c.birth.y) * 12 + n.getMonth() + 1 - c.birth.m); }

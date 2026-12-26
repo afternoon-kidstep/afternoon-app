@@ -21,7 +21,9 @@ const Share = {
   wrap(c, text, max) {
     const lines = [];
     let line = "";
-    text.split(" ").forEach((w) => {
+    // a very long word ("נוווווו") is cut so it stays inside the card
+    const words = text.split(" ").flatMap((w) => { const out = []; while (c.measureText(w).width > max && w.length > 4) { let n = w.length; while (n > 4 && c.measureText(w.slice(0, n)).width > max) n--; out.push(w.slice(0, n)); w = w.slice(n); } return out.concat(w); });
+    words.forEach((w) => {
       const t = line ? line + " " + w : w;
       if (c.measureText(t).width > max && line) { lines.push(line); line = w; } else line = t;
     });
@@ -62,7 +64,7 @@ const Share = {
   async open(o) {
     const sheet = openSheet(`<h2 class="sheet-title">מוכן לשיתוף</h2><div class="share-prev"><div class="share-wait">מציירים את הכרטיס…</div></div>
       <div class="share-acts"><button class="btn btn-primary" data-x="share">שיתוף</button><button class="btn btn-soft" data-x="copy">העתקת טקסט להזמנה</button></div>
-      <p class="fine">הכרטיס נוצר בטלפון שלכם ולא נשלח לשום מקום. השם של הילד או הילדה לא מופיע בו. אפשר גם ללחוץ לחיצה ארוכה על התמונה ולשמור.</p>`, "share");
+      <p class="fine">הכרטיס נוצר בטלפון שלכם ולא נשלח לשום מקום. ${o.note || "השם של הילד או הילדה לא מופיע בו."} אפשר גם ללחוץ לחיצה ארוכה על התמונה ולשמור.</p>`, "share");
     const invite = (o.invite + " " + this.link(o.hash)).trim();
     const prev = sheet.querySelector(".share-prev"), copyBtn = sheet.querySelector("[data-x=copy]"), shareBtn = sheet.querySelector("[data-x=share]");
     copyBtn.onclick = async () => {

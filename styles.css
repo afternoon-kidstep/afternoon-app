@@ -428,6 +428,13 @@ svg { display: block; }
 .map-acts { position: absolute; top: 18px; inset-inline: 12px; z-index: 6; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .clip { width: 100%; aspect-ratio: 4 / 5; border-radius: 26px; background: #eadfcd; object-fit: cover; }
 h1:focus { outline: 0; }
+.gist { font-size: 19px; font-weight: 600; line-height: 1.42; color: var(--deep); background: var(--soft); border-radius: 20px; padding: 13px 18px 14px; }
+.say-t { font-size: 15px; font-weight: 600; color: var(--muted); margin: 4px 0 12px; }
+.play .safe { padding: 0; } .safe summary { list-style: none; cursor: pointer; padding: 9px 14px; min-height: 44px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 26px; } .safe summary::-webkit-details-marker { display: none; } .safe[open] summary { white-space: normal; }
+.play .steps { margin: 16px 0 18px; }
+.quotes b, .kept, .share-prev { overflow-wrap: anywhere; }
+.sticker-row { display: flex; justify-content: center; gap: 14px; } .sticker-row.n2 .sticker.big { width: 138px; height: 138px; padding: 9px; } .sticker-row.n2 .sticker.big span { font-size: 68px; }
+@media (max-height: 460px) and (orientation: landscape) { .ov-in { grid-template-columns: auto 1fr; max-width: 700px; align-items: center; gap: 6px 22px; padding: 12px 24px; } .ov-in > :first-child { grid-row: 1 / span 6; } .ov-tofi { width: 210px; } .ov-in h1 { font-size: 30px; } .ov-in p { font-size: 16px; } .hows { grid-template-columns: repeat(3, 1fr); } .how { flex-direction: column; text-align: center; min-height: 0; padding: 8px; font-size: 15px; } .how svg { width: 70px; } .sheet-in { padding-top: 14px; gap: 8px; } .pcard { max-width: 128px; } .pc-front b { font-size: 16px; } .pc-front small { font-size: 12px; } }
 @media (max-height: 720px) { .s-play .stage { aspect-ratio: auto; height: 176px; } .s-play .stage-scene { height: 88%; } .s-play .panel { padding-top: 16px; } .play h1 { font-size: 25px; margin: 2px 0 8px; } .play .say { font-size: 16.5px; padding: 9px 16px; } .play .target p { font-size: 18px; } .picks { padding-top: 18px; } .pick-acts { padding-top: 20px; } }
 @media (max-width: 370px) { h1 { font-size: 27px; } .top h1 { font-size: 22px; } .play h1 { font-size: 28px; } .q { font-size: 21px; } .pick-title h1 { font-size: 30px; } .helper { padding: 10px; gap: 8px; font-size: 15.5px; } .helper span { font-size: 26px; } }
 @media (max-width: 350px) { .kids { grid-template-columns: 1fr 1fr; } .stickers { grid-template-columns: repeat(3, 1fr); } .btn-chip { padding: 0 11px; } }
