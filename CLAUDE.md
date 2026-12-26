@@ -1,14 +1,20 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Guidance for Claude Code when working in this repository.
 
-## Project status
+## What this is
 
-This repository currently contains only a project brief (`CLAUDE_briefing_2.md`, in Hebrew). No code has been written yet. There is no build system, package manager, linter, or test suite to run — those will only exist once the app skeleton described below is created. Do not assume any tooling exists; check before running commands like `npm`.
+"Afternoon" is a Hebrew (RTL), mobile-first web app for parents of children aged 3-4. It gives short real-world home games in five developmental worlds. It is an enrichment tool: never word anything as diagnosis, treatment or a promise.
 
-## What this app is
+Plain HTML/CSS/JS, no build step, no dependencies, no backend. Data stays in `localStorage`. Run with `python3 -m http.server 8420` (it must be served, because `content.json` is fetched).
 
-"Afternoon" — a simple web app (plain `index.html`, no backend for now) for parents to track and support developmental milestones for children ages 3-4. The user is the parent, not the child. This phase builds only the skeleton plus one example content domain (gross motor skills / "יער הקפיצות" — "Forest of Jumps"). Other developmental domains will be added later using the same structure.
+## Files
+
+- `content.json` - all content: 5 worlds x 2 age windows (36, 42 months) x 8 abilities, badges, weekly challenges
+- `app.js` - screens and flow | `js/state.js` - saved data and progress rules
+- `js/rig.js` - animation engine and the Tofi rig | `js/scenes.js` - one acted scene per `game.category`
+- `js/land.js` - illustrated worlds, journey map | `js/tools.js` - on-screen game helpers | `js/fx.js` - sound, voice, particles | `js/share.js` - share cards
+- `sw.js` - offline cache: bump `CACHE` when adding files
 
 ## Core architectural principle: content separated from code
 
@@ -23,46 +29,27 @@ Do not use generic answers like "Yes / Sometimes / Not yet" for binary motor-ski
 
 Each of these full sentences is shown as its own button — the parent picks the sentence that best describes their child, not an abstract Yes/Sometimes/No choice. If asked to build an example before final content is ready, re-surface this rule rather than falling back to generic labels.
 
-## Required MVP screens
+## Content rules
 
-1. **Child/profile selection** — list of child profiles (name, age), select before entering the app, ability to add another child.
-2. **Home / world selection** — list of "worlds" (developmental domains), each with its own progress bar, shown **in parallel** (not a serial pipeline). Only "Forest of Jumps" (gross motor) is active for now; other domains show as "coming soon" / locked.
-3. **Mapping questionnaire** — one question per screen, three question-specific answer texts (see content rule above, not generic Yes/Sometimes/Not yet). The chosen answer sets the starting level in the activity catalog (full score → level 5 / partial → level 3 / zero → level 1).
-4. **World screen (journey map)** — all eight skills in a world shown as stations on a path, each with completed/active/locked state, plus an overall world progress bar.
-5. **Activity/task screen** — per skill: 5 level cards (not 3) with locked/active/completed state, progress bar advancing 20/40/60/80/100%. No separate "graduation quiz" — instead a "We did it!" button the parent taps after each real-world attempt; after 2-3 cumulative (not necessarily consecutive) repetitions of the same station, it locks in as "completed" and the next level unlocks. Completing level 5 unlocks a badge.
-6. **"My Badges" screen** — all collected badges plus placeholders for locked/uncollected badges.
+- Child gender is written as tokens: `{male|female}`, e.g. `{קופץ|קופצת}`. Never use slashes. Parents are addressed in plural.
+- A game variant must be a real sensory change (another object, layout or role). Never "imagine this cup is a castle" with nothing visibly different. Use only objects found in almost every home.
+- `success` holds three result sentences specific to the ability (clear / partial / struggling). They follow the same "no generic labels" rule.
+- Content for all worlds is a draft until approved by the kindergarten teacher, the occupational therapist and the speech therapist. Do not claim professional approval in the app.
 
-## content.json structure (draft — refine once final content is ready)
+## Progress rules
 
-Each question needs: id, age window, question text (used internally / as a screen title only — never shown as a literal question), an `answers` field with 3 objects (full text + score: 2/1/0 — see content rule above), and three activity levels (text + badge id for the top level). Propose a concrete JSON shape and explain it before building — including one full worked example question with all `answers` fields — rather than assuming a structure.
+- Mapping answer sets the start level: 2 -> level 5, 1 -> level 3, 0 -> level 1.
+- Levels advance on success, not attendance: 2 results of clear/partial complete a level. "Struggling" never blocks and never advances; after 2 in a row the app offers an easier way.
+- The percentage reflects success (completed abilities). Completing level 5 earns the badge.
+- 3 stations are open at a time; completing one opens the next.
+- Time choice = number of games (1/2/3). For each game the child picks one of two cards.
+- `STORAGE_KEY` must stay `afternoonState_v2`, and old saved data must keep loading.
+- Tofi's sprout grows with the number of days played and never shrinks. No streak loss, no guilt.
 
-## Explicitly out of scope for this phase
+## Design
 
-- No user accounts / login
-- No server-side persistence — `localStorage` only (or an in-memory variable if working as an artifact)
-- No domains beyond gross motor skills
-- No "teacher/caregiver" screen or PDF export — later phase
+The name is literal: every session is an afternoon. The sun moves with each game and sets at the end, which is also the natural stopping point. Palette, spacing and motion tokens are at the top of `styles.css`. Respect `prefers-reduced-motion`.
 
-## Visual style — two separate stages, do not mix them
+## Out of scope for now
 
-**Stage 1 (MVP, build now):** flat, clean UI — pleasant for children but not overly childish. Warm, non-neon colors, no animations or illustrated backgrounds. No final logo needed; a text placeholder "Afternoon" is fine. Goal: validate that the content and mechanics work, not visual polish.
-
-**Stage 2 (after MVP is validated — do not start until explicitly approved, but structure the code so it's easy to add later):** Duolingo-inspired visual upgrade — an illustrated world map (forest, city, etc.) with a winding path, not a flat screen or a simple hand-drawn SVG (already tried that, quality was too low). When this stage starts, use these specific real resources rather than generic "something Duolingo-style" reproductions:
-- **https://github.com/sanidhyy/duolingo-clone** — full open-source Duolingo clone (React/Next.js) including the actual winding-path component and level buttons. Study its component/CSS structure and adapt it to Afternoon's own style (do not copy commercially, learn from and rework it).
-- **https://kenney.nl/assets/map-pack** — 180 free assets (CC0, commercial use OK) for world maps/level paths: terrain, roads, characters, level markers.
-- **https://kenney.nl/assets/nature-kit** — 330 free nature assets (trees, plants) for building the actual "Forest of Jumps".
-- **Animations**: Lottie (lightweight JSON animation library, lottiefiles.com has a large library of free/cheap ready-made animations) for level-complete / badge-earned / world-transition moments.
-
-### Stage 2 execution order — one step at a time
-
-When Stage 2 is approved, do not attempt it as one big task. Do these steps sequentially, pausing for confirmation between each before moving to the next:
-
-1. Clone `https://github.com/sanidhyy/duolingo-clone` (outside this repo, e.g. into a scratch/reference location) and study how its winding-path component is built — don't build anything yet, just report back the structure/approach.
-2. Download the Kenney **Map Pack** and **Nature Kit** assets (links above) and get them into the project's asset folder.
-3. Build our own version of the "Forest of Jumps" (יער הקפיצות) world-map screen, reusing the color palette already defined in the project's `styles.css` (once it exists from Stage 1) rather than introducing a new palette.
-
-Do not skip ahead to step 3 without doing 1 and 2 first, and do not bundle multiple steps into a single response.
-
-## Workflow expectation for the initial build
-
-Before writing the full app: propose a file structure (`index.html` + `content.json` + possibly a separate JS file), show a short example `content.json` with one fully-fleshed-out question, and get explicit approval before building the remaining screens.
+Accounts, server storage, teacher screen, PDF export.

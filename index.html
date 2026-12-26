@@ -1,155 +1,36 @@
 <!DOCTYPE html>
-<html lang="he">
+<html lang="he" dir="rtl">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Afternoon</title>
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+<meta name="claude:search" content="Afternoon is a Hebrew mobile web app for parents of children aged 3 to 4. It offers five illustrated worlds of short real-life home games with an animated companion called Tofi, a short parent questionnaire, a journey map, stickers and a weekly family challenge. Warm late-afternoon look; similar to parent-and-child activity apps." />
+<meta name="description" content="עשר דקות של משחק אמיתי אחרי הגן. חמישה עולמות, משחקים קצרים לבית, ודמות אחת קופצנית." />
+<meta name="theme-color" content="#7cc4d8" />
+<meta property="og:title" content="Afternoon – עשר דקות של משחק אמיתי אחרי הגן" />
+<meta property="og:description" content="חמישה עולמות של משחקים קצרים לבית, לילדים בני 3–4." />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="assets/icons/icon-192.png" />
+<link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
+<link rel="preload" href="assets/fonts/rubik-hebrew-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+<svg id="defs" width="0" height="0" aria-hidden="true"><defs></defs></svg>
 <div id="app">
-
-  <!-- Screen: child selection -->
-  <section class="screen active" data-screen="child-select">
-    <div class="app-header"><div class="app-title">Afternoon</div></div>
-    <div class="welcome-hero">
-      <div class="welcome-photo"></div>
-      <div class="welcome-text">
-        <div class="welcome-tagline">רגעים קטנים של משחק, צעדים גדולים בהתפתחות</div>
-        <div class="welcome-desc">
-          Afternoon עוזרת לכם להכיר את שלב ההתפתחות של הילד/ה, ומציעה כל יום כמה
-          דקות של פעילות משחקית שמותאמת בדיוק אליו/ה — כדי להפוך את הזמן המשותף
-          שלכם לרגע שגם אתם וגם הילד/ה מחכים לו.
-        </div>
-      </div>
-    </div>
-    <div class="screen-title">בחירת ילד/ה</div>
-    <div id="child-list" class="child-list"></div>
-    <button class="btn btn-secondary add-child-toggle-btn" id="add-child-toggle-btn">+ הוספת ילד/ה</button>
-    <div class="add-child-form" id="add-child-form" style="display:none;">
-      <div class="field-label">שם</div>
-      <input type="text" id="new-child-name" placeholder="שם הילד/ה" />
-      <div class="field-label">גיל (בחודשים)</div>
-      <input type="number" id="new-child-age" placeholder="לדוגמה: 42" min="0" max="216" />
-      <div class="field-label">בחרו דמות</div>
-      <div id="avatar-picker" class="avatar-picker"></div>
-      <button class="btn btn-primary" id="add-child-btn">הוספת ילד/ה</button>
-    </div>
-  </section>
-
-  <!-- Screen: daily plan (time available + world choice), asked once per app entry -->
-  <section class="screen" data-screen="day-plan">
-    <div class="app-header"><div class="app-title">Afternoon</div></div>
-    <div class="screen-title" id="day-plan-title"></div>
-    <div id="day-plan-options"></div>
-  </section>
-
-  <!-- Screen: world reveal (shown every time a domain is chosen, before mapping/world screen) -->
-  <section class="screen" data-screen="world-reveal">
-    <div class="app-header"><div class="app-title">Afternoon</div></div>
-    <div class="world-reveal-body">
-      <div class="world-reveal-icon" id="world-reveal-icon"></div>
-      <div class="screen-title" id="world-reveal-title"></div>
-    </div>
-    <button class="btn btn-primary" id="world-reveal-btn">בואו נתחיל!</button>
-  </section>
-
-  <!-- Screen: home / world selection -->
-  <section class="screen" data-screen="home">
-    <div class="app-header"><div class="app-title">Afternoon</div></div>
-    <button class="back-button" data-nav="child-select">&#8594; החלפת ילד/ה</button>
-    <div class="screen-title" id="home-child-name"></div>
-    <div id="world-list" class="world-list"></div>
-  </section>
-
-  <!-- Screen: mapping questionnaire -->
-  <section class="screen" data-screen="mapping">
-    <button class="back-button" data-nav="home">&#8594; חזרה</button>
-    <div class="mapping-progress-wrap">
-      <div class="progress-bar-track"><div class="progress-bar-fill" id="mapping-progress-fill"></div></div>
-      <div class="mapping-progress" id="mapping-progress"></div>
-    </div>
-    <div class="mapping-scene-wrap" id="mapping-scene-wrap"></div>
-    <div class="screen-title" id="mapping-ability-name"></div>
-    <div class="mapping-question-text" id="mapping-question-text"></div>
-    <div class="screen-subtitle">בחר/י את המשפט שהכי מתאר את הילד/ה</div>
-    <div id="mapping-answers"></div>
-  </section>
-
-  <!-- Screen: world journey map (secondary browse/status view, reached via an explicit link) -->
-  <section class="screen" data-screen="world">
-    <button class="back-button" data-nav="home">&#8594; חזרה לעולמות</button>
-    <div class="world-banner">
-      <div class="world-banner-name" id="world-screen-name"></div>
-      <div class="world-progress-wrap">
-        <div class="progress-bar-track"><div class="progress-bar-fill" id="world-progress-fill"></div></div>
-        <div class="progress-pct" id="world-progress-pct"></div>
-      </div>
-    </div>
-    <div class="journey-path" id="journey-path"></div>
-  </section>
-
-  <!-- Screen: today's plan summary (shown once before the day's play cards) -->
-  <section class="screen" data-screen="day-summary">
-    <div class="app-header"><div class="app-title">Afternoon</div></div>
-    <div class="screen-title">ההפתעה שלך להיום! 🎁</div>
-    <div id="day-summary-list" class="day-summary-list"></div>
-    <button class="btn btn-primary" id="day-summary-start-btn">בואו נתחיל!</button>
-  </section>
-
-  <!-- Screen: focused play mode (default way to actually play a station) -->
-  <section class="screen" data-screen="play">
-    <button class="back-button" data-nav="world">&#8594; חזרה למסלול</button>
-    <div class="screen-title" id="play-ability-name"></div>
-    <div class="play-dots" id="play-dots"></div>
-    <div class="play-card">
-      <div class="play-anim-wrap" id="play-anim-wrap"></div>
-      <div class="play-text-block">
-        <div class="play-game-name" id="play-game-name"></div>
-        <div class="play-game-howto" id="play-game-howto"></div>
-      </div>
-    </div>
-    <div class="play-status-tag" id="play-status-tag"></div>
-    <button class="btn btn-primary did-it-btn" id="play-did-it-btn">עשינו!</button>
-  </section>
-
-  <!-- Screen: end of today's session -->
-  <section class="screen" data-screen="day-complete">
-    <div class="app-header"><div class="app-title">Afternoon</div></div>
-    <div class="screen-title">כל הכבוד! 🎉</div>
-    <div class="screen-subtitle">סיימתם את התכנית להיום. נתראה מחר!</div>
-    <button class="btn btn-primary" data-nav="home">חזרה הביתה</button>
-  </section>
-
-  <!-- Screen: activity / levels (status check-in - reached only directly from a station on the map) -->
-  <section class="screen" data-screen="activity">
-    <button class="back-button" data-nav="world">&#8594; חזרה למסלול</button>
-    <div class="screen-title" id="activity-ability-name"></div>
-    <div class="ability-progress-wrap">
-      <div class="progress-bar-track"><div class="progress-bar-fill" id="ability-progress-fill"></div></div>
-      <div class="progress-pct" id="ability-progress-pct"></div>
-    </div>
-    <div class="game-card" id="game-card"></div>
-    <div class="level-list" id="level-list"></div>
-    <button class="btn btn-primary did-it-btn" id="did-it-btn">עשינו!</button>
-  </section>
-
-  <!-- Screen: badges -->
-  <section class="screen" data-screen="badges">
-    <button class="back-button" data-nav="home">&#8594; חזרה</button>
-    <div class="screen-title">התגים שלי</div>
-    <div class="badge-grid" id="badge-grid"></div>
-  </section>
-
-  <div class="bottom-nav" id="bottom-nav" style="display:none;">
-    <button class="btn btn-secondary" data-nav="home">עולמות</button>
-    <button class="btn btn-secondary" data-nav="badges">התגים שלי</button>
-  </div>
-
+  <main id="view" aria-live="polite"></main>
+  <nav id="nav" aria-label="ניווט ראשי" hidden></nav>
 </div>
+<div id="sheet" hidden></div>
+<div id="overlay" hidden></div>
+<canvas id="party" aria-hidden="true"></canvas>
+<script src="js/state.js"></script>
+<script src="js/rig.js"></script>
+<script src="js/scenes.js"></script>
+<script src="js/land.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/tools.js"></script>
+<script src="js/share.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
