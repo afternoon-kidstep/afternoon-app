@@ -11,7 +11,7 @@ const Tools = {
     const best = ctx.best(), goal = tool.goal || 5;
     host.innerHTML = `
       <p class="tool-sub">${best ? `השיא המשפחתי: <b>${best}</b>` : `המטרה: להגיע ל־${goal}`}</p>
-      <button class="count-btn" aria-label="ועוד אחד"><span class="count-num">${n}</span><span class="count-hint">לחצו אחרי כל הצלחה</span></button>
+      <button class="count-btn"><span class="count-num">${n}</span><span class="count-hint">לחצו אחרי כל הצלחה</span></button>
       <div class="count-row">${Array.from({ length: goal }, () => "<i></i>").join("")}</div>
       <button class="btn-link" data-x="undo">אופס, אחד פחות</button>`;
     const btn = host.querySelector(".count-btn"), num = host.querySelector(".count-num");
@@ -60,7 +60,7 @@ const Tools = {
     let deck = [], busy = false;
     host.innerHTML = `
       <div class="deck"><div class="deck-under u2"></div><div class="deck-under u1"></div>
-        <button class="flip" aria-label="לשלוף קלף"><span class="flip-in"><span class="flip-back"><svg viewBox="0 0 120 120"><g transform="translate(60,104)">${tofiMarkup("tofi", "cardback")}</g></svg><b>לחצו!</b></span><span class="flip-front"><span class="flip-e"></span><span class="flip-t"></span></span></span></button></div>
+        <button class="flip"><span class="flip-in"><span class="flip-back"><svg viewBox="0 0 120 120"><g transform="translate(60,104)">${tofiMarkup("tofi", "cardback")}</g></svg><b>לחצו!</b></span><span class="flip-front"><span class="flip-e"></span><span class="flip-t"></span></span></span></button></div>
       <button class="btn btn-primary" data-x="next">שולפים קלף</button>
       <button class="btn-link say-btn" data-x="say" ${Voice.he ? "" : "hidden"}>להקריא בקול</button>`;
     const rig = new Rig(host.querySelector("[data-rig]"), 0.92);
@@ -92,7 +92,7 @@ const Tools = {
     let on = false, timer;
     stage.frozen = true; stage.frozenAt = 0.1;
     const play = () => { stage.frozen = false; box.classList.add("on"); box.classList.remove("ice"); Sound.music(); timer = setTimeout(freeze, 4500 + Math.random() * 6500); };
-    const freeze = () => { stage.frozen = true; stage.frozenAt = stage.t; Sound.end(); Sound.stop(); buzz(80); box.classList.add("ice"); timer = setTimeout(play, 3200); };
+    const freeze = () => { stage.frozen = true; stage.frozenAt = stage.t; Sound.end(); Sound.stop(); buzz(80); box.classList.add("ice"); timer = setTimeout(play, 5000); };
     const stop = () => { clearTimeout(timer); Sound.end(); stage.frozen = true; stage.frozenAt = 0.1; box.classList.remove("on", "ice"); };
     go.onclick = () => { on = !on; go.textContent = on ? "עוצרים" : "מתחילים לרקוד"; on ? play() : stop(); };
     return stop;

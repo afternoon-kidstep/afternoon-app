@@ -34,6 +34,8 @@ Each of these full sentences is shown as its own button — the parent picks the
 - Child gender is written as tokens: `{male|female}`, e.g. `{קופץ|קופצת}`. Never use slashes. Parents are addressed in plural.
 - A game variant must be a real sensory change (another object, layout or role). Never "imagine this cup is a castle" with nothing visibly different. Use only objects found in almost every home.
 - `variant.tool` overrides `ability.tool`; `null` hides it. `variant.video = {src, poster}` adds a "ככה זה נראה" button (silent mp4, 4:5, 9-11 seconds, under 900 KB).
+- Every variant needs a `gist`: one plain sentence on who does what and what the fun is. Steps name who acts ("אתם..." / "{הילד|הילדה}..."). Test: a tired parent reads once and can start.
+- `skill` + `helps` say what is practised and where it helps in daily life. Careful wording, no promises.
 - `success` holds three result sentences specific to the ability (clear / partial / struggling). They follow the same "no generic labels" rule.
 - Content for all worlds is a draft until approved by the kindergarten teacher, the occupational therapist and the speech therapist. Do not claim professional approval in the app.
 
@@ -42,7 +44,8 @@ Each of these full sentences is shown as its own button — the parent picks the
 - Mapping is one question per ability, asked the first time its card is chosen (the full questionnaire is available from the map). The answer sets the start level: 2 -> level 5, 1 -> level 3, 0 -> level 1. Under 33 months it is skipped and play starts at level 1.
 - Levels advance on success, not attendance: 2 results of clear/partial complete a level. "Struggling" never blocks and never advances; after 2 in a row the app offers an easier way.
 - The percentage = levels won by playing out of the levels there were to win; levels granted by the questionnaire do not count. Completing level 5 earns the badge.
-- 3 stations are open at a time; completing one opens the next.
+- 3 stations are open at a time; completing one opens the next. If the family refuses the offered cards, later stations may be offered; once played they stay open.
+- All saved data passes through `sanitize()` in `js/state.js`. A new saved field must be added there or it is dropped.
 - Time choice = number of games (1/2/3). For each game the child picks one of two cards.
 - An unfinished session is restored for 3 hours. The last answer can be undone from the celebration.
 - A child who grows into the 42-month window stays on the started path until the parent moves on.

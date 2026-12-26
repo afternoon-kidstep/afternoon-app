@@ -27,18 +27,50 @@ const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1
 const weekStart = (d = new Date()) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay());
 
 /* ---------- storage ---------- */
+const isObj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
+const okId = (x) => typeof x === "string" && /^[\w-]{1,60}$/.test(x) && !(x in Object.prototype);
+const int = (x, lo, hi, or = lo) => (Number.isFinite(+x) && x !== null && x !== "" ? Math.max(lo, Math.min(hi, Math.round(+x))) : or);
+const text = (x, n) => (typeof x === "string" ? x.slice(0, n) : "");
+const day = (x) => (typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : null);
+
+/* Saved data can be old, damaged or pasted from a backup: keep only what has the right shape */
+function sanitize(raw) {
+  const s = isObj(raw) ? raw : {};
+  const out = { children: [], activeChildId: null, progress: {}, badges: {}, log: {}, best: {}, challenges: {}, next: {}, quotes: {}, win: {}, settings: { sound: !(isObj(s.settings) && s.settings.sound === false) }, session: null };
+  (Array.isArray(s.children) ? s.children : []).slice(0, 20).forEach((c) => {
+    if (!isObj(c) || !okId(c.id) || !text(c.name, 20).trim() || out.children.some((x) => x.id === c.id)) return;
+    const k = { id: c.id, name: text(c.name, 20), avatar: text(c.avatar, 8) || "🦊" };
+    if (c.gender === "f" || c.gender === "m") k.gender = c.gender;
+    if (isObj(c.birth) && int(c.birth.y, 0, 3000) > 2000) k.birth = { y: int(c.birth.y, 2000, 2100), m: int(c.birth.m, 1, 12) };
+    else k.ageMonths = int(c.ageMonths, 0, 216, 36);
+    out.children.push(k);
+  });
+  const per = (name, fn) => { if (isObj(s[name])) out.children.forEach((c) => { if (Object.hasOwn(s[name], c.id)) { const v = fn(s[name][c.id]); if (v) out[name][c.id] = v; } }); };
+  const map = (o, fn) => { const r = {}; if (isObj(o)) Object.keys(o).forEach((k) => { if (okId(k)) { const v = fn(o[k]); if (v) r[k] = v; } }); return r; };
+  per("progress", (p) => map(p, (w) => isObj(w) && {
+    abilities: map(w.abilities, (a) => {
+      if (!isObj(a)) return null;
+      const level = int(a.level, 1, 5), done = [...new Set((Array.isArray(a.completedLevels) ? a.completedLevels : []).map((x) => int(x, 0, 5)).filter(Boolean))].sort();
+      // progress saved by the previous version counted taps, not successes
+      const wins = a.successes === undefined ? int(a.tapsAtLevel, 0, SUCCESSES_TO_ADVANCE - 1) : int(a.successes, 0, SUCCESSES_TO_ADVANCE - 1);
+      return { level, successes: wins, tapsAtLevel: wins, struggles: int(a.struggles, 0, 99), reps: int(a.reps, 0, 9999), granted: int(a.granted, 0, 4), completedLevels: done };
+    }),
+  }));
+  per("badges", (b) => Array.isArray(b) && b.filter(okId));
+  per("log", (l) => Array.isArray(l) && l.filter((x) => isObj(x) && day(x.d) && okId(x.w) && okId(x.a)).slice(-1500).map((x) => ({ d: x.d, w: x.w, a: x.a, r: text(x.r, 12), l: int(x.l, 1, 5) })));
+  per("quotes", (q) => Array.isArray(q) && q.filter((x) => isObj(x) && day(x.d) && text(x.t, 90)).map((x) => ({ d: x.d, t: text(x.t, 90) })));
+  per("next", (n) => isObj(n) && day(n.d) && okId(n.w) && okId(n.a) && { w: n.w, a: n.a, d: n.d });
+  per("win", (w) => map(w, (x) => int(x, 0, 60)));
+  if (isObj(s.best)) Object.keys(s.best).forEach((k) => { if (out.children.some((c) => k.startsWith(c.id + ":"))) out.best[k.slice(0, 160)] = int(s.best[k], 0, 9999); });
+  if (isObj(s.challenges)) Object.keys(s.challenges).forEach((k) => { if (/^-?\d+:[\w-]+$/.test(k)) out.challenges[k] = true; });
+  if (isObj(s.session)) out.session = s.session; // checked again when it is reopened
+  out.activeChildId = out.children.some((c) => c.id === s.activeChildId) ? s.activeChildId : (out.children[0] || {}).id || null;
+  return out;
+}
 function loadState() {
   let s = null;
   try { s = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch (e) { /* unavailable or damaged */ }
-  s = Object.assign({ children: [], activeChildId: null, progress: {}, badges: {} }, s || {});
-  s.log = s.log || {};
-  s.best = s.best || {};
-  s.challenges = s.challenges || {};
-  s.next = s.next || {}; // the card that waits for tomorrow, per child
-  s.quotes = s.quotes || {}; // "sentence of the day", per child
-  s.win = s.win || {}; // age window the parent moved on to, per child and world
-  s.settings = Object.assign({ sound: true }, s.settings);
-  return s;
+  return sanitize(s);
 }
 function save() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* private mode: keep playing in memory */ }
@@ -81,10 +113,6 @@ function prog(c, w) {
   const mine = (state.progress[c.id] = state.progress[c.id] || {});
   const p = (mine[w.id] = mine[w.id] || { abilities: {} });
   p.abilities = p.abilities || {};
-  Object.values(p.abilities).forEach((s) => {
-    // progress saved by the previous version counted taps, not successes
-    if (s.successes === undefined) { s.successes = Math.min(s.tapsAtLevel || 0, SUCCESSES_TO_ADVANCE - 1); s.struggles = 0; s.reps = s.reps || 0; }
-  });
   return p;
 }
 const st = (c, w, a) => prog(c, w).abilities[a.id];
@@ -99,8 +127,9 @@ function startAt(c, w, a, level) {
 }
 /* three stations are open at a time; each finished one opens the next */
 function openAbilities(c, w) {
-  const all = abilitiesOf(w, c);
-  return all.slice(0, OPEN_WINDOW_SIZE + all.filter((a) => isDone(st(c, w, a))).length);
+  const all = abilitiesOf(w, c), n = OPEN_WINDOW_SIZE + all.filter((a) => isDone(st(c, w, a))).length;
+  // a station that was already played (after "other cards") stays open too
+  return all.filter((a, i) => i < n || (st(c, w, a) || {}).reps > 0);
 }
 /* levels won by playing, out of the levels there are to win. Levels granted by the questionnaire do not count. */
 function worldPct(c, w) {

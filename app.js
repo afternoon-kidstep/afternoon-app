@@ -24,7 +24,7 @@ function surround(theme) {
 
 /* ---------- navigation ---------- */
 const SCREENS = {};
-const PARENT = { addchild: "children", day: "children", domain: "day", reveal: "domain", mapping: () => (run.mapNext === "map" ? "map" : "pick"), pick: "home", play: () => (run.session ? "pick" : "map"), done: "home", map: "home", badges: "home", challenge: "home", settings: "home" };
+const PARENT = { addchild: "children", day: "children", domain: "day", reveal: "domain", mapping: () => (run.mapNext !== "map" && run.session ? "pick" : "map"), pick: "home", play: () => (run.session ? "pick" : "map"), done: "home", map: "home", badges: "home", challenge: "home", settings: "home" };
 const parentOf = (n) => (typeof PARENT[n] === "function" ? PARENT[n]() : PARENT[n]);
 let current = null, cleanup = null, guard = false;
 
@@ -83,6 +83,8 @@ function tryResume() {
   if (!r || !c || r.c !== c.id || Date.now() - r.t > RESUME_HOURS * 36e5) return false;
   const w = world(r.w), a = w && r.a && abilityById(w, r.a);
   if (!w || (r.screen === "play" && !(a && st(c, w, a))) || (["pick", "done"].includes(r.screen) && !(r.s && Array.isArray(r.s.played) && Array.isArray(r.s.rejected)))) return false;
+  if (r.s) { const S = r.s, ids = (l) => (Array.isArray(l) ? l.filter((x) => okId(x) && abilityById(w, x)) : []); r.s = { total: int(S.total, 1, 3), played: ids(S.played), rejected: ids(S.rejected), results: (Array.isArray(S.results) ? S.results : []).map((x) => text(x, 12)), pair: ids(S.pair).length ? ids(S.pair).slice(0, 2) : null }; }
+  r.swap = int(r.swap, 0, 99); r.draft = text(r.draft, 90); r.count = isObj(r.count) ? Object.fromEntries(Object.entries(r.count).map(([k, n]) => [k, int(n, 0, 999)])) : {};
   Object.assign(run, { world: w, ability: a || null, swap: r.swap || 0, count: r.count || {}, session: r.s || null, draft: r.draft || "" });
   go(r.screen, null, true);
   return true;
@@ -122,6 +124,8 @@ function openSheet(html, cls = "") {
   s.className = cls;
   s.innerHTML = `<div class="sheet-bg"></div><div class="sheet-box" role="dialog" aria-modal="true" tabindex="-1"><button class="sheet-x" aria-label="סגירה"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div class="sheet-in">${html}</div></div>`;
   s.hidden = false;
+  const title = $(".sheet-title", s);
+  if (title) { title.id = "sheet-title"; $(".sheet-box", s).setAttribute("aria-labelledby", "sheet-title"); }
   $("#app").inert = true;
   $(".sheet-x", s).onclick = () => closeSheet();
   $(".sheet-bg", s).onclick = () => { if (cls !== "toolsheet") closeSheet(); };
@@ -165,12 +169,13 @@ SCREENS.children = (v) => {
       <div class="hero-tofi"></div></header>
     <section class="panel up">${first
       ? `<h2>נעים מאוד, אני טופי!</h2><p class="lead">כל יום אמצא לכם משחק קצר שמתאים בדיוק לשלב שלכם. משחקים על השטיח, לא מול המסך, ואני צומח ביחד איתכם.</p>
-         <button class="btn btn-primary" data-to="addchild">יאללה, מתחילים</button>
+         <button class="btn btn-primary" data-to="addchild">יאללה, מתחילים</button><button class="btn-link" data-x="restore">יש לי גיבוי ממכשיר אחר</button>
          <p class="fine">Afternoon היא כלי להעשרה ולמשחק. היא לא מאבחנת ולא מחליפה ייעוץ מקצועי.</p>`
       : `<h2>מי משחק היום?</h2><div class="kids">${state.children.map((c, i) => `<button class="kid rise" style="--i:${i}" data-id="${esc(c.id)}"><span class="kid-av c${i % 5}">${esc(c.avatar || "🦊")}</span><b>${esc(c.name)}</b><small>${ageText(c)}</small></button>`).join("")}<button class="kid rise" style="--i:${state.children.length}" data-to="addchild"><span class="kid-av plus">+</span><b>הוספה</b><small>ילד או ילדה</small></button></div>`}
     </section>`;
   liveTofi($(".hero-tofi", v));
   wire(v);
+  if (first) $("[data-x=restore]", v).onclick = restoreSheet;
   $$("[data-id]", v).forEach((b) => (b.onclick = () => {
     state.activeChildId = b.dataset.id; save(); Sound.good();
     child().gender ? go("day") : go("addchild", child());
@@ -274,7 +279,7 @@ SCREENS.mapping = (v) => {
   const c = child(), w = run.world, i = run.mapDone.length, total = run.mapQueue.length + i, a = run.mapQueue[0];
   if (!a) return go("home", null, true);
   const single = run.mapNext !== "map";
-  v.innerHTML = `<div class="top">${backBtn(single ? "pick" : "map", single ? "חזרה לקלפים" : "הפסקה. ממשיכים מכאן בפעם הבאה")}${single ? "<b class=\"one-q\">שאלה אחת ומשחקים</b>" : `<div class="bar" role="progressbar" aria-label="התקדמות בשאלון" aria-valuenow="${i}" aria-valuemin="0" aria-valuemax="${total}"><i style="width:${(i / total) * 100}%"></i></div><small class="cnt" dir="ltr">${i + 1}/${total}</small>`}</div>
+  v.innerHTML = `<div class="top">${backBtn(parentOf("mapping"), !single ? "הפסקה. ממשיכים מכאן בפעם הבאה" : run.session ? "חזרה לקלפים" : "חזרה למפה")}${single ? "<b class=\"one-q\">שאלה אחת ומשחקים</b>" : `<div class="bar" role="progressbar" aria-label="התקדמות בשאלון" aria-valuenow="${i}" aria-valuemin="0" aria-valuemax="${total}"><i style="width:${(i / total) * 100}%"></i></div><small class="cnt" dir="ltr">${i + 1}/${total}</small>`}</div>
     ${i === 0 && !single ? '<p class="note">היכרות קצרה עם העולם. אין תשובה נכונה, יש רק נקודת התחלה.</p>' : ""}
     <div class="qstage">${landscape(w.theme, 340, 240, { count: 4, sun: 0.1 + i * 0.03, id: "q", horizon: 128 })}<div class="qscene"></div></div>
     <h1 class="q">${gh(a.question.text)}</h1><p class="lead">בחרו את המשפט שהכי מתאר את ${esc(c.name)}</p>
@@ -345,7 +350,7 @@ SCREENS.pick = (v) => {
     <div class="pick-title"><h1>${S.played.length ? "ומה עכשיו?" : "ההפתעה שלכם להיום!"}</h1><p>${pair.length > 1 ? `${esc(c.name)} ${g("{בוחר|בוחרת}")} קלף. ההחלטה ${g("{שלו|שלה}")}!` : "לחצו על הקלף"}</p></div>
     <div class="picks n${pair.length}">${pair.map((a, i) => {
       const s = st(c, w, a), rep = s ? s.successes + 1 : 1;
-      return `<button class="pcard" style="--i:${i}" aria-label="${gh(a.name)}"><span class="pc-in"><span class="pc-back"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="17"/>${Array.from({ length: 12 }, (_, k) => `<path d="M50 25v-9" transform="rotate(${k * 30} 50 50)"/>`).join("")}</svg></span>
+      return `<button class="pcard" style="--i:${i}"><span class="pc-in"><span class="pc-back"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="17"/>${Array.from({ length: 12 }, (_, k) => `<path d="M50 25v-9" transform="rotate(${k * 30} 50 50)"/>`).join("")}</svg></span>
         <span class="pc-front"><span class="pc-scene"></span><b>${gh(a.short)}</b><small>${!s ? "משחק חדש!" : isDone(s) ? "סבב כיף, כבר הושלם" : `רמה ${s.level}`}</small>${s && !isDone(s) && rep === SUCCESSES_TO_ADVANCE ? "<em>הצלחה אחת ועולים רמה!</em>" : ""}</span></span></button>`;
     }).join("")}</div><div class="pick-acts"><button class="btn-pill" data-x="no">לא בא לנו, קלפים אחרים</button><button class="btn-pill" data-x="enough">מספיק להיום</button></div><div class="pick-tofi"></div></div>`;
   liveTofi($(".pick-tofi", v));
@@ -386,6 +391,7 @@ SCREENS.play = (v) => {
     <section class="panel up play" style="--deep:${T.deep};--soft:${T.soft};--accent:${T.accent}">
       <p class="lvl"><span class="dots">${[1, 2, 3, 4, 5].map((l) => `<i class="${s.completedLevels.includes(l) ? "on" : l === s.level ? "now" : ""}"></i>`).join("")}</span>${done ? "סבב כיף" : `רמה ${s.level}`}</p>
       <h1>${gh(x.name)}</h1>
+      ${a.skill ? `<button class="goal" data-x="info"><b>מתרגלים: ${gh(a.skill)}</b><span>${gh(a.helps)}</span></button>` : ""}
       ${x.gist ? `<p class="gist">${gh(x.gist)}</p>` : ""}
       <div class="need"><b>מביאים:</b>${x.items.map((t) => `<span>${gh(t)}</span>`).join("")}</div>
       ${safety ? `<details class="safe"><summary><b>בטיחות:</b> ${safety}</summary></details>` : ""}
@@ -395,13 +401,14 @@ SCREENS.play = (v) => {
       <div class="target"><b>${done ? "את זה כבר השלמתם" : `ברמה ${s.level}, ${g("{הוא מנסה|היא מנסה}")}`}</b><p>${gh(level.text)}</p></div>
       ${video ? '<button class="helper watch"><span>▶️</span><b>ככה זה נראה</b></button>' : ""}
       <details class="tip"><summary>קשה? יש לנו טריק</summary><p>${gh(a.tip)}</p></details>
-      <div class="playlinks">${a.game.variants.length > 1 ? '<button class="btn-chip swap">אותו משחק, רעיון אחר</button>' : ""}<button class="btn-chip" data-x="info">למה זה טוב?</button></div>
-    </section><div class="cta ${tool ? "duo" : ""}">${tool ? `<button class="helper tool" aria-label="${gh(tool.label || TOOL_NAMES[tool.type])}"><span>${TOOL_ICONS[tool.type] || "✨"}</span><b>${gh(tool.label || TOOL_NAMES[tool.type])}</b></button>` : ""}<button class="btn btn-primary did">עשינו!</button></div>`;
+      <div class="playlinks">${a.game.variants.length > 1 ? '<button class="btn-chip swap">אותו משחק, רעיון אחר</button>' : ""}</div>
+    </section><div class="cta ${tool ? "duo" : ""}">${tool ? `<button class="helper tool"><span aria-hidden="true">${TOOL_ICONS[tool.type] || "✨"}</span><b>${gh(tool.label || TOOL_NAMES[tool.type])}</b></button>` : ""}<button class="btn btn-primary did">עשינו!</button></div>`;
   const stage = mountScene($(".stage-scene", v), a.game.category, { theme: w.theme, arr });
   $(".stage-scene", v).onclick = (e) => { stage.item.time = 0; Sound.boing(); Party.hearts(e.clientX, e.clientY, 4); };
   wire(v);
   $(".say-btn", v).onclick = () => Voice.say(g(x.say));
-  $("[data-x=info]", v).onclick = () => openSheet(`<h2 class="sheet-title">${gh(a.name)}</h2><p>${gh(a.why)}</p><p class="fine">Afternoon היא כלי להעשרה ולמשחק, לא לאבחון. אם משהו בהתפתחות מעסיק אתכם, דברו עם טיפת חלב, עם רופא הילדים או עם הגננת.</p>`);
+  const info = $("[data-x=info]", v);
+  if (info) info.onclick = () => openSheet(`<h2 class="sheet-title">למה זה טוב?</h2><p><b>${gh(a.skill || a.name)}</b></p><p>${gh(a.why)}</p>${a.helps ? `<p>${gh(a.helps)}</p>` : ""}<p class="fine">Afternoon היא כלי להעשרה ולמשחק, לא לאבחון. אם משהו בהתפתחות מעסיק אתכם, דברו עם טיפת חלב, עם רופא הילדים או עם הגננת.</p>`);
   const on = (q, f) => { const b = $(q, v); if (b) b.onclick = f; };
   on(".swap", () => { run.swap++; run.count = {}; Sound.whoosh(); go("play", null, true); });
   on(".tool", () => openTool(tool, a.game.category));
@@ -600,13 +607,13 @@ SCREENS.home = (v) => {
   run.session = null;
   const days = playedDays(c), today = days.has(dayKey()), ch = weekChallenge();
   v.innerHTML = `<header class="hero mid">${landscape("village", 430, 400, { sun: today ? 0.75 : 0.2, flowers: 8 + Math.min(20, days.size * 2), horizon: 215 })}
-      <button class="who" data-to="children" aria-label="החלפת ילד או ילדה"><span>${esc(c.avatar || "🦊")}</span>${esc(c.name)}</button><div class="hero-tofi"></div></header>
+      <button class="who" data-to="children" title="החלפת ילד או ילדה"><span>${esc(c.avatar || "🦊")}</span>${esc(c.name)}</button><div class="hero-tofi"></div></header>
     <section class="panel up"><h1>${today ? "שיחקתם היום. נתראה מחר!" : "מוכנים לשחק?"}</h1>${weekRow(c)}
       <button class="btn ${today ? "btn-soft" : "btn-primary"}" data-to="day">${today ? "בכל זאת, עוד משחק אחד" : "מתחילים את אחר הצהריים"}</button>
       <h2>העולמות של ${esc(c.name)}</h2>
       <div class="worlds">${content.worlds.map((w, i) => {
         const p = worldPct(c, w), fresh = unmapped(c, w).length === abilitiesOf(w, c).length;
-        return `<article class="world rise" style="--i:${i};--deep:${THEMES[w.theme].deep}"><button class="world-go" data-w="${w.id}" aria-label="לשחק ב${esc(w.name)}">${landscape(w.theme, 430, 210, { id: "w" + i, count: 7, sun: 0.1 + i * 0.09, flowers: Math.round(p / 6), horizon: 100 })}<span class="world-t"><b>${esc(w.name)}</b><small>${esc(w.description)}</small></span></button><div class="world-b"><div class="bar"><i style="width:${p}%"></i></div><span>${fresh ? "חדש!" : p + "%"}</span><button class="btn-chip" data-m="${w.id}">למפה</button></div></article>`;
+        return `<article class="world rise" style="--i:${i};--deep:${THEMES[w.theme].deep}"><button class="world-go" data-w="${w.id}">${landscape(w.theme, 430, 210, { id: "w" + i, count: 7, sun: 0.1 + i * 0.09, flowers: Math.round(p / 6), horizon: 100 })}<span class="world-t"><b>${esc(w.name)}</b><small>${esc(w.description)}</small></span></button><div class="world-b"><div class="bar"><i style="width:${p}%"></i></div><span>${fresh ? "חדש!" : p + "%"}</span><button class="btn-chip" data-m="${w.id}">למפה</button></div></article>`;
       }).join("")}</div>
       <button class="promo" data-to="challenge"><span>${ch.icon}</span><span><small>אתגר השבוע</small><b>${esc(ch.title)}</b></span></button></section>`;
   liveTofi($(".hero-tofi", v));
@@ -619,7 +626,7 @@ SCREENS.home = (v) => {
 SCREENS.map = (v) => {
   const c = child(), w = run.world, T = THEMES[w.theme], all = abilitiesOf(w, c), open = openAbilities(c, w), pct = worldPct(c, w);
   run.session = null; run.ability = null;
-  const later = windowFor(w, c).next, fresh = unmapped(c, w).length;
+  const later = windowFor(w, c).next, fresh = ageMonths(c) < 33 ? 0 : unmapped(c, w).length;
   const states = all.map((a) => { const s = st(c, w, a); return !s ? (open.includes(a) ? "new" : "locked") : isDone(s) ? "completed" : open.includes(a) ? "active" : "locked"; });
   // every few games grow another flower next to the station
   const map = journeyMap(w.theme, all.length, { growth: all.map((a) => { const s = st(c, w, a); return s ? Math.min(5, Math.ceil(s.reps / 2) + (isDone(s) ? 2 : 0)) : 0; }) });
@@ -628,7 +635,7 @@ SCREENS.map = (v) => {
   const at = (p) => `left:${(p.x / map.W) * 100}%;top:${(p.y / map.H) * 100}%`;
   v.innerHTML = `<div class="map-top" style="--deep:${T.deep}">${backBtn("home")}<div><h1>${esc(w.name)}</h1><div class="bar"><i style="width:${pct}%"></i></div></div><span>${pct}%</span></div>
     <div class="map-wrap" style="--deep:${T.deep};--accent:${T.accent}">${map.svg}<div class="map-acts">${later ? '<button class="btn-pill" data-x="next">נפתח שביל חדש!</button>' : ""}${fresh ? `<button class="btn-pill" data-x="full">לשאלון ההיכרות (${fresh === 1 ? "שאלה אחת" : fresh + " שאלות"})</button>` : ""}</div>
-      ${all.map((a, i) => { const s = st(c, w, a), z = states[i]; return `<button class="station ${z}" style="${at(map.pts[i])};--i:${i}" data-i="${i}" aria-label="${gh(a.name)}, ${{ completed: "הושלם", active: "פתוח", locked: "ייפתח בהמשך", new: "עוד לא הכרנו" }[z]}"><span class="st-ring" style="--p:${s ? s.completedLevels.length * 20 : 0}"></span><span class="st-btn">${z === "locked" ? '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2.500"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>' : badgeOf(a).icon}</span><span class="st-label">${gh(a.short)}</span></button>`; }).join("")}
+      ${all.map((a, i) => { const s = st(c, w, a), z = states[i]; return `<button class="station ${z}" style="${at(map.pts[i])};--i:${i}" data-i="${i}" aria-label="${gh(a.short)}, ${{ completed: "הושלם", active: "פתוח", locked: "ייפתח בהמשך", new: "עוד לא הכרנו" }[z]}"><span class="st-ring" style="--p:${s ? s.completedLevels.length * 20 : 0}"></span><span class="st-btn">${z === "locked" ? '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2.500"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>' : badgeOf(a).icon}</span><span class="st-label">${gh(a.short)}</span></button>`; }).join("")}
       <div class="map-tofi" style="${at(map.pts[cur])};--side:${map.pts[cur].x > map.W / 2 ? -1 : 1}"></div></div>`;
   liveTofi($(".map-tofi", v), "idle", "105 62 130 145");
   const walked = $("#walked", v), L = walked.getTotalLength(), dash = [];
@@ -747,22 +754,26 @@ SCREENS.settings = (v) => {
     const sh = openSheet(`<h2 class="sheet-title">הגיבוי שלכם</h2><textarea class="copy-area" readonly rows="6" dir="ltr" aria-label="טקסט הגיבוי">${esc(text)}</textarea><button class="btn btn-primary">העתקה</button><p class="fine">שמרו אותו במקום פרטי. יש בו את שמות הילדים.</p>`);
     $(".btn", sh).onclick = async (e) => { $("textarea", sh).select(); try { await navigator.clipboard.writeText(text); e.target.textContent = "הועתק!"; } catch (x) { e.target.textContent = "סמנו את הטקסט והעתיקו"; } };
   };
-  $("[data-x=in]", v).onclick = () => {
-    const sh = openSheet('<h2 class="sheet-title">שחזור מגיבוי</h2><p class="center">השחזור מחליף את כל מה ששמור עכשיו במכשיר.</p><textarea class="copy-area" id="restore" rows="6" dir="ltr" aria-label="הדבקת הגיבוי"></textarea><p class="err" role="alert"></p><button class="btn btn-primary">שחזור</button>');
-    $(".btn", sh).onclick = () => {
-      try {
-        const s = JSON.parse($("#restore").value);
-        if (!Array.isArray(s.children) || !s.children.every((c) => c && /^[\w-]+$/.test(c.id) && typeof c.name === "string")) throw new Error("not a backup");
-        state = Object.assign(loadState(), s);
-        save();
-        state = loadState();
-        Sound.on = state.settings.sound;
-        Sound.win();
-        go("children");
-      } catch (e) { $(".err", sh).textContent = "הטקסט לא נראה כמו גיבוי של Afternoon. בדקו שהעתקתם את כולו."; }
-    };
-  };
+  $("[data-x=in]", v).onclick = restoreSheet;
+
 };
+
+function restoreSheet() {
+  const sh = openSheet('<h2 class="sheet-title">שחזור מגיבוי</h2><p class="center">השחזור מחליף את כל מה ששמור עכשיו במכשיר.</p><textarea class="copy-area" id="restore" rows="6" dir="ltr" aria-label="הדבקת הגיבוי"></textarea><p class="err" role="alert"></p><button class="btn btn-primary">שחזור</button>');
+  $(".btn", sh).onclick = () => {
+    try {
+      const s = sanitize(JSON.parse($("#restore").value));
+      if (!s.children.length) throw new Error("not a backup");
+      try { localStorage.setItem(STORAGE_KEY + "_before_restore", JSON.stringify(state)); } catch (x) { /* no room */ }
+      s.session = null;
+      state = s;
+      save();
+      Sound.on = state.settings.sound;
+      Sound.win();
+      go("children");
+    } catch (e) { $(".err", sh).textContent = "הטקסט לא נראה כמו גיבוי של Afternoon. בדקו שהעתקתם את כולו."; }
+  };
+}
 
 /* ================= start ================= */
 async function init() {
