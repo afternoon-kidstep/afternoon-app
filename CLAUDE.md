@@ -41,7 +41,7 @@ Each of these full sentences is shown as its own button — the parent picks the
 
 ## Progress rules
 
-- Mapping is one question per ability, asked the first time its card is chosen (the full questionnaire is available from the map). The answer sets the start level: 2 -> level 5, 1 -> level 3, 0 -> level 1. Under 33 months it is skipped and play starts at level 1.
+- "Meet the child": right after adding a child, 10 mapping questions (the first 2 abilities of every world), then a starting-point screen. It can be skipped, resumed and extended per world. Any other ability is asked its one question the first time its card is chosen. The answer sets the start level: 2 -> level 5, 1 -> level 3, 0 -> level 1. Asked at every age; never described as assessment or diagnosis.
 - Levels advance on success, not attendance: 2 results of clear/partial complete a level. "Struggling" never blocks and never advances; after 2 in a row the app offers an easier way.
 - The percentage = levels won by playing out of the levels there were to win; levels granted by the questionnaire do not count. Completing level 5 earns the badge.
 - 3 stations are open at a time; completing one opens the next. If the family refuses the offered cards, later stations may be offered; once played they stay open.

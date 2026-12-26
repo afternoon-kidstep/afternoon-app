@@ -24,7 +24,7 @@ function surround(theme) {
 
 /* ---------- navigation ---------- */
 const SCREENS = {};
-const PARENT = { addchild: "children", day: "children", domain: "day", reveal: "domain", mapping: () => (run.mapNext !== "map" && run.session ? "pick" : "map"), pick: "home", play: () => (run.session ? "pick" : "map"), done: "home", map: "home", badges: "home", challenge: "home", settings: "home" };
+const PARENT = { addchild: "children", meet: "home", profile: "home", day: "children", domain: "day", reveal: "domain", mapping: () => (run.mapNext === "meet" ? "meet" : run.mapNext !== "map" && run.session ? "pick" : "map"), pick: "home", play: () => (run.session ? "pick" : "map"), done: "home", map: "home", badges: "home", challenge: "home", settings: "home" };
 const parentOf = (n) => (typeof PARENT[n] === "function" ? PARENT[n]() : PARENT[n]);
 let current = null, cleanup = null, guard = false;
 
@@ -219,8 +219,46 @@ SCREENS.addchild = (v, c) => {
     if (edit) Object.assign(state.children.find((x) => x.id === c.id), data);
     else { const n = Object.assign({ id: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }, data); state.children.push(n); state.activeChildId = n.id; }
     save(); Sound.win(); Party.burst(innerWidth / 2, innerHeight / 2, 90);
-    go("day");
+    go(edit ? "day" : "meet");
   };
+};
+
+/* ================= getting to know the child: two questions from every world ================= */
+const worldOf = (a) => content.worlds.find((w) => w.ageWindows.some((x) => x.abilities.includes(a)));
+const meetQueue = (c) => content.worlds.flatMap((w) => abilitiesOf(w, c).slice(0, 2).filter((a) => !st(c, w, a)));
+const metAll = (c) => meetQueue(c).length === 0;
+
+SCREENS.meet = (v) => {
+  const c = child(), q = meetQueue(c), m = ageMonths(c);
+  if (!q.length) return go("profile", null, true);
+  const again = q.length < content.worlds.length * 2;
+  v.innerHTML = `<header class="hero mid">${landscape("village", 430, 380, { sun: 0.12, flowers: 10, horizon: 200 })}<div class="hero-tofi"></div></header>
+    <section class="panel up"><h1>${again ? `ממשיכים להכיר את ${esc(c.name)}` : `נכיר את ${esc(c.name)}`}</h1>
+      <p class="lead">${again ? `נשארו ${q.length === 1 ? "שאלה אחת" : q.length + " שאלות"}.` : "10 שאלות קצרות, 2 מכל עולם. זה לוקח כשתי דקות."} ככה נדע באיזו רמה להתחיל בכל משחק.</p>
+      <ul class="meet-list"><li>בוחרים את המשפט שהכי דומה ל${esc(c.name)} היום</li><li>אין תשובה נכונה, וכל ילד וילדה בקצב שלהם</li><li>הרמה מתעדכנת לבד לפי איך שהולך במשחקים</li></ul>
+      ${m < 36 ? '<p class="note">השאלות נכתבו לגיל 3 ומעלה, אז זה טבעי לגמרי אם הרבה תשובות יהיו ״עוד לא״.</p>' : ""}
+      <button class="btn btn-primary">מתחילים להכיר</button><button class="btn-link" data-to="day">אחר כך. קודם נשחק</button></section>`;
+  liveTofi($(".hero-tofi", v));
+  wire(v);
+  $(".btn-primary", v).onclick = () => { run.mapQueue = q; run.mapDone = []; run.mapNext = "meet"; Sound.pop(); go("mapping"); };
+};
+
+SCREENS.profile = (v) => {
+  const c = child();
+  v.innerHTML = `<div class="top">${backBtn("home")}<h1>נקודת ההתחלה של ${esc(c.name)}</h1></div>
+    <p class="lead center">מכאן יוצאים לשחק. הרמות משתנות לפי איך שהולך לכם.</p>
+    ${content.worlds.map((w, i) => {
+      const all = abilitiesOf(w, c), known = all.filter((a) => st(c, w, a)), left = all.length - known.length;
+      const avg = known.reduce((n, a) => n + st(c, w, a).level, 0) / (known.length || 1);
+      const line = !known.length ? "עוד לא הכרנו כאן" : avg >= 4 ? "כבר ממש בתוך זה. נחפש אתגרים" : avg >= 2.2 ? "באמצע הדרך, בדיוק הזמן לשחק" : "מתחילים מההתחלה, בכיף ובלי לחץ";
+      return `<section class="prof rise" style="--i:${i};--deep:${THEMES[w.theme].deep};--soft:${THEMES[w.theme].soft}"><h2>${esc(w.description)}</h2><p>${line}</p>
+        ${known.map((a) => { const s = st(c, w, a); return `<div class="prof-row"><span>${gh(a.short)}</span><span class="dots" role="img" aria-label="רמה ${s.level} מתוך 5">${[1, 2, 3, 4, 5].map((l) => `<i class="${l < s.level || isDone(s) ? "on" : l === s.level ? "now" : ""}"></i>`).join("")}</span><b>רמה ${s.level}</b></div>`; }).join("")}
+        ${left ? `<button class="btn-chip" data-w="${w.id}">${left === 1 ? "עוד שאלה אחת" : `עוד ${left} שאלות`} לתמונה מלאה</button>` : ""}</section>`;
+    }).join("")}
+    <p class="fine">זו נקודת התחלה למשחק, לא אבחון ולא השוואה לילדים אחרים. אם משהו מעסיק אתכם, דברו עם טיפת חלב, עם רופא הילדים או עם הגננת.</p>
+    <div class="prof-cta"><button class="btn btn-primary" data-to="day">בואו נשחק</button></div>`;
+  wire(v);
+  $$("[data-w]", v).forEach((b) => (b.onclick = () => { run.world = world(b.dataset.w); run.mapQueue = unmapped(c, run.world); run.mapDone = []; run.mapNext = "profile"; Sound.pop(); go("mapping"); }));
 };
 
 /* ================= today's plan ================= */
@@ -232,6 +270,7 @@ SCREENS.day = (v) => {
   const hello = h < 12 ? "בוקר טוב" : h < 17 ? "צהריים טובים" : "ערב טוב";
   v.innerHTML = `<header class="hero mid">${landscape("forest", 430, 380, { sun: 0.12, flowers: 9, horizon: 200 })}${backBtn("children", "החלפת ילד או ילדה")}<div class="hero-tofi"></div></header>
     <section class="panel up"><h1>${hello}, ${esc(c.name)}!</h1>
+      ${metAll(c) ? "" : `<button class="invite rise" data-to="meet"><span aria-hidden="true">👋</span><span><b>${meetQueue(c).length === 10 ? `עוד לא הכרנו את ${esc(c.name)}` : "נשארו כמה שאלות היכרות"}</b><small>${meetQueue(c).length > 5 ? "כשתי דקות" : "פחות מדקה"}, ונדע באיזו רמה להתחיל</small></span></button>`}
       ${wait ? `<button class="waiting rise"><span class="mini-card"></span><span><small>הקלף שחיכה לכם</small><b>${gh(wait.a.short)}</b></span><em>משחקים!</em></button>` : ""}
       <p class="lead">${wait ? "או בוחרים מחדש. כמה זמן יש לכם?" : "כמה זמן יש לכם היום?"}</p>
       <div class="suns">${[["short", "קצרצר", "משחק אחד, 5 דקות", 1], ["medium", "נעים", "שני משחקים, רבע שעה", 2], ["long", "בכיף", "שלושה משחקים, חצי שעה", 3]].map(([k, a, b, n], i) => `<button class="sunopt rise" style="--i:${i}" data-t="${k}"><span class="sunpics">${"<i></i>".repeat(n)}</span><span><b>${a}</b><small>${b}</small></span></button>`).join("")}</div>
@@ -276,12 +315,13 @@ function enterWorld(w) { run.world = w; newSession(); go("pick"); }
 
 /* ================= mapping questionnaire ================= */
 SCREENS.mapping = (v) => {
-  const c = child(), w = run.world, i = run.mapDone.length, total = run.mapQueue.length + i, a = run.mapQueue[0];
+  const c = child(), i = run.mapDone.length, total = run.mapQueue.length + i, a = run.mapQueue[0];
   if (!a) return go("home", null, true);
-  const single = run.mapNext !== "map";
+  const single = run.mapNext === "play", w = worldOf(a);
+  run.world = w;
   v.innerHTML = `<div class="top">${backBtn(parentOf("mapping"), !single ? "הפסקה. ממשיכים מכאן בפעם הבאה" : run.session ? "חזרה לקלפים" : "חזרה למפה")}${single ? "<b class=\"one-q\">שאלה אחת ומשחקים</b>" : `<div class="bar" role="progressbar" aria-label="התקדמות בשאלון" aria-valuenow="${i}" aria-valuemin="0" aria-valuemax="${total}"><i style="width:${(i / total) * 100}%"></i></div><small class="cnt" dir="ltr">${i + 1}/${total}</small>`}</div>
-    ${i === 0 && !single ? '<p class="note">היכרות קצרה עם העולם. אין תשובה נכונה, יש רק נקודת התחלה.</p>' : ""}
-    <div class="qstage">${landscape(w.theme, 340, 240, { count: 4, sun: 0.1 + i * 0.03, id: "q", horizon: 128 })}<div class="qscene"></div></div>
+    ${i === 0 && run.mapNext === "map" ? '<p class="note">היכרות קצרה עם העולם. אין תשובה נכונה, יש רק נקודת התחלה.</p>' : ""}
+    <div class="qstage">${landscape(w.theme, 340, 240, { count: 4, sun: 0.1 + i * 0.03, id: "q", horizon: 128 })}<div class="qscene"></div><span class="qworld">${esc(w.description)}</span></div>
     <h1 class="q">${gh(a.question.text)}</h1><p class="lead">בחרו את המשפט שהכי מתאר את ${esc(c.name)}</p>
     <div class="answers">${a.question.answers.map((x, k) => `<button class="answer rise" style="--i:${k}" data-k="${k}">${gh(x.text)}</button>`).join("")}</div>
     <div class="rowlinks">${i ? '<button class="btn-link" data-x="prev">לשאלה הקודמת</button>' : ""}<button class="btn-link" data-x="skip">עוד לא יצא לנו לבדוק</button></div>`;
@@ -294,12 +334,12 @@ SCREENS.mapping = (v) => {
     if (el) el.classList.add("chosen");
     $$("button", v).forEach((b) => (b.disabled = true));
     Sound.marimba(440 * Math.pow(2, i / 12), 0, 0.3); buzz(12);
-    timer = setTimeout(() => { if (run.mapQueue.length) go("mapping", null, true); else if (single) { run.ability = a; run.swap = 0; Sound.good(); go("play"); } else { Sound.win(); Party.rain(60); go("map"); } }, 330);
+    timer = setTimeout(() => { if (run.mapQueue.length) go("mapping", null, true); else if (single) { run.ability = a; run.swap = 0; Sound.good(); go("play"); } else { Sound.win(); Party.rain(60); go(run.mapNext === "map" ? "map" : "profile"); } }, 330);
   };
   $$(".answer", v).forEach((b) => (b.onclick = () => answer(a.question.answers[+b.dataset.k].startLevel, b)));
   $("[data-x=skip]", v).onclick = () => answer(1);
   const p = $("[data-x=prev]", v);
-  if (p) p.onclick = () => { const q = run.mapDone.pop(); delete prog(c, w).abilities[q.id]; run.mapQueue.unshift(q); save(); go("mapping", null, true); };
+  if (p) p.onclick = () => { const q = run.mapDone.pop(); delete prog(c, worldOf(q)).abilities[q.id]; run.mapQueue.unshift(q); save(); go("mapping", null, true); };
   return () => clearTimeout(timer);
 };
 
@@ -324,7 +364,6 @@ function pickPair() {
 function choose(a) {
   const c = child(), w = run.world;
   run.ability = a; run.swap = 0; run.count = {};
-  if (!st(c, w, a) && ageMonths(c) < 33) startAt(c, w, a, 1);
   if (st(c, w, a)) return go("play");
   run.mapQueue = [a]; run.mapDone = []; run.mapNext = "play";
   go("mapping");
@@ -394,7 +433,7 @@ SCREENS.play = (v) => {
       ${a.skill ? `<button class="goal" data-x="info"><b>מתרגלים: ${gh(a.skill)}</b><span>${gh(a.helps)}</span></button>` : ""}
       ${x.gist ? `<p class="gist">${gh(x.gist)}</p>` : ""}
       <div class="need"><b>מביאים:</b>${x.items.map((t) => `<span>${gh(t)}</span>`).join("")}</div>
-      ${safety ? `<details class="safe"><summary><b>בטיחות:</b> ${safety}</summary></details>` : ""}
+      ${safety ? `<p class="safe"><b>בטיחות:</b> ${safety}</p>` : ""}
       <ol class="steps">${x.steps.map((t, i) => `<li class="rise" style="--i:${i}">${gh(t)}</li>`).join("")}</ol>
       <p class="say-t">משפט פתיחה, אפשר לקרוא בקול:</p>
       <div class="say"><p>${gh(x.say)}</p><button class="say-btn round" aria-label="להקריא בקול" ${Voice.he ? "" : "hidden"}><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/></svg></button></div>
@@ -610,6 +649,7 @@ SCREENS.home = (v) => {
       <button class="who" data-to="children" title="החלפת ילד או ילדה"><span>${esc(c.avatar || "🦊")}</span>${esc(c.name)}</button><div class="hero-tofi"></div></header>
     <section class="panel up"><h1>${today ? "שיחקתם היום. נתראה מחר!" : "מוכנים לשחק?"}</h1>${weekRow(c)}
       <button class="btn ${today ? "btn-soft" : "btn-primary"}" data-to="day">${today ? "בכל זאת, עוד משחק אחד" : "מתחילים את אחר הצהריים"}</button>
+      <button class="btn-link" data-to="${metAll(c) ? "profile" : "meet"}">${metAll(c) ? `נקודת ההתחלה של ${esc(c.name)}` : `להכיר את ${esc(c.name)} ב־2 דקות`}</button>
       <h2>העולמות של ${esc(c.name)}</h2>
       <div class="worlds">${content.worlds.map((w, i) => {
         const p = worldPct(c, w), fresh = unmapped(c, w).length === abilitiesOf(w, c).length;
@@ -626,7 +666,7 @@ SCREENS.home = (v) => {
 SCREENS.map = (v) => {
   const c = child(), w = run.world, T = THEMES[w.theme], all = abilitiesOf(w, c), open = openAbilities(c, w), pct = worldPct(c, w);
   run.session = null; run.ability = null;
-  const later = windowFor(w, c).next, fresh = ageMonths(c) < 33 ? 0 : unmapped(c, w).length;
+  const later = windowFor(w, c).next, fresh = unmapped(c, w).length;
   const states = all.map((a) => { const s = st(c, w, a); return !s ? (open.includes(a) ? "new" : "locked") : isDone(s) ? "completed" : open.includes(a) ? "active" : "locked"; });
   // every few games grow another flower next to the station
   const map = journeyMap(w.theme, all.length, { growth: all.map((a) => { const s = st(c, w, a); return s ? Math.min(5, Math.ceil(s.reps / 2) + (isDone(s) ? 2 : 0)) : 0; }) });
