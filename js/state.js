@@ -53,7 +53,7 @@ function sanitize(raw) {
       const level = int(a.level, 1, 5), done = [...new Set((Array.isArray(a.completedLevels) ? a.completedLevels : []).map((x) => int(x, 0, 5)).filter(Boolean))].sort();
       // progress saved by the previous version counted taps, not successes
       const wins = a.successes === undefined ? int(a.tapsAtLevel, 0, SUCCESSES_TO_ADVANCE - 1) : int(a.successes, 0, SUCCESSES_TO_ADVANCE - 1);
-      return { level, successes: wins, tapsAtLevel: wins, struggles: int(a.struggles, 0, 99), reps: int(a.reps, 0, 9999), granted: int(a.granted, 0, 4), completedLevels: done };
+      return { level, successes: wins, tapsAtLevel: wins, struggles: int(a.struggles, 0, 99), reps: int(a.reps, 0, 9999), granted: a.granted === undefined && !int(a.reps, 0, 9999) ? level - 1 : int(a.granted, 0, 4), completedLevels: done };
     }),
   }));
   per("badges", (b) => Array.isArray(b) && b.filter(okId));
@@ -72,11 +72,12 @@ function loadState() {
   try { s = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch (e) { /* unavailable or damaged */ }
   return sanitize(s);
 }
+let saveOk = true;
 function save() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* private mode: keep playing in memory */ }
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); return (saveOk = true); } catch (e) { return (saveOk = false); } // private mode: keep playing in memory
 }
 
-const canStore = () => { try { localStorage.setItem("afternoonTest", "1"); localStorage.removeItem("afternoonTest"); return true; } catch (e) { return false; } };
+const canStore = () => { if (!saveOk) return false; try { localStorage.setItem("afternoonTest", "1"); localStorage.removeItem("afternoonTest"); return true; } catch (e) { return false; } };
 
 /* ---------- children ---------- */
 function ageMonths(c) {

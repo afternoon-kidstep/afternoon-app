@@ -216,7 +216,12 @@ SCREENS.addchild = (v, c) => {
     const miss = !name ? "חסר שם" : !gender ? "בחרו בת או בן, כדי שנדע איך לפנות" : !m || !y ? "חסרים חודש ושנת לידה" : ageMonths({ birth: { y, m } }) < 24 ? "המשחקים כאן מתאימים בערך מגיל שנתיים וחצי. ניפגש עוד קצת!" : "";
     if (miss) { $(".err", v).textContent = miss; Sound.soft(); return; }
     const data = { name, gender, avatar, birth: { y, m } };
-    if (edit) Object.assign(state.children.find((x) => x.id === c.id), data);
+    if (edit) {
+      const k = Object.assign(state.children.find((x) => x.id === c.id), data);
+      state.activeChildId = k.id;
+      // a corrected birth date before the first game simply starts the right path
+      if (!logOf(k).length) { state.win[k.id] = {}; content.worlds.forEach((w) => { state.win[k.id][w.id] = Math.max(...w.ageWindows.map((x) => x.ageWindowMonths).filter((n, j) => !j || n <= ageMonths(k))); }); }
+    }
     else { const n = Object.assign({ id: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }, data); state.children.push(n); state.activeChildId = n.id; }
     save(); Sound.good();
     go(edit ? "day" : "meet");
@@ -234,7 +239,7 @@ SCREENS.meet = (v) => {
   const again = q.length < content.worlds.length * 2;
   v.innerHTML = `<header class="hero mid">${landscape("village", 430, 380, { sun: 0.12, flowers: 10, horizon: 200 })}<div class="hero-tofi"></div></header>
     <section class="panel up"><h1>${again ? `ממשיכים להכיר את ${esc(c.name)}` : `נכיר את ${esc(c.name)}`}</h1>
-      <p class="lead">${again ? `נשארו ${q.length === 1 ? "שאלה אחת" : q.length + " שאלות"}, וככה נדע מאיפה להתחיל.` : "10 שאלות קצרות, כשתי דקות, וככה נדע מאיפה להתחיל."} אין תשובה נכונה, וכל ילד וילדה בקצב שלהם.</p>
+      <p class="lead">${again ? `${q.length === 1 ? "נשארה שאלה אחת" : `נשארו ${q.length} שאלות`}, וככה נדע מאיפה להתחיל.` : "10 שאלות קצרות, כשתי דקות, וככה נדע מאיפה להתחיל."} אין תשובה נכונה, וכל ילד וילדה בקצב שלהם.</p>
       ${m < 36 ? '<p class="note">השאלות נכתבו לגיל 3 ומעלה, אז זה טבעי לגמרי אם הרבה תשובות יהיו ״עוד לא״.</p>' : ""}
       <button class="btn btn-primary">מתחילים להכיר</button><button class="btn-link" data-to="day">אחר כך. קודם נשחק</button></section>`;
   liveTofi($(".hero-tofi", v));
@@ -327,7 +332,9 @@ SCREENS.mapping = (v) => {
   mountScene($(".qscene", v), a.game.category, { theme: w.theme });
   wire(v);
   let timer;
+  const born = performance.now(), ready = () => performance.now() - born > 420; // a second tap must not answer the next question
   const answer = (level, el) => {
+    if (!ready() || run.mapQueue[0] !== a) return;
     startAt(c, w, a, level);
     run.mapDone.push(run.mapQueue.shift());
     if (el) el.classList.add("chosen");
@@ -338,7 +345,8 @@ SCREENS.mapping = (v) => {
   $$(".answer", v).forEach((b) => (b.onclick = () => answer(a.question.answers[+b.dataset.k].startLevel, b)));
   $("[data-x=skip]", v).onclick = () => answer(1);
   const p = $("[data-x=prev]", v);
-  if (p) p.onclick = () => { const q = run.mapDone.pop(); delete prog(c, worldOf(q)).abilities[q.id]; run.mapQueue.unshift(q); save(); go("mapping", null, true); };
+  if (p) p.onclick = () => { if (!ready() || run.mapQueue[0] !== a) return; run.mapQueue.unshift(run.mapDone.pop()); go("mapping", null, true); };
+  if (i) { const h = $("h1", v); h.tabIndex = -1; h.focus({ preventScroll: true }); }
   return () => clearTimeout(timer);
 };
 
@@ -615,7 +623,7 @@ SCREENS.done = (v) => {
   const keep = () => {
     const text = ($("#qt") ? $("#qt").value : "").trim();
     if (!text || quote) return;
-    quote = text; run.draft = "";
+    quote = text; run.draft = ""; if (state.session) state.session.draft = "";
     (state.quotes[c.id] = state.quotes[c.id] || []).push({ d: dayKey(), t: text });
     save();
     $(".quote", v).innerHTML = `<p class="kept">״${esc(text)}״</p><small>נשמר באלבום שלכם, רק במכשיר הזה</small>`;
@@ -782,6 +790,7 @@ SCREENS.settings = (v) => {
     yes.onclick = () => {
       state.children = state.children.filter((x) => x.id !== c.id);
       ["progress", "badges", "log", "next", "quotes", "win"].forEach((k) => delete state[k][c.id]);
+      try { localStorage.removeItem(STORAGE_KEY + "_before_restore"); } catch (e) { /* unavailable */ }
       Object.keys(state.best).forEach((k) => k.startsWith(c.id + ":") && delete state.best[k]);
       if (state.activeChildId === c.id) state.activeChildId = (state.children[0] || {}).id || null;
       save();
@@ -805,8 +814,9 @@ function restoreSheet() {
       if (!s.children.length) throw new Error("not a backup");
       try { localStorage.setItem(STORAGE_KEY + "_before_restore", JSON.stringify(state)); } catch (x) { /* no room */ }
       s.session = null;
+      const old = state;
       state = s;
-      save();
+      if (!save()) { state = old; save(); $(".err", sh).textContent = "אין מספיק מקום פנוי במכשיר, אז השחזור לא נשמר. מה שהיה כאן נשאר."; return; }
       Sound.on = state.settings.sound;
       Sound.win();
       go("children");
