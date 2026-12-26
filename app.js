@@ -24,7 +24,7 @@ function surround(theme) {
 
 /* ---------- navigation ---------- */
 const SCREENS = {};
-const PARENT = { addchild: "children", meet: "home", profile: "home", day: "children", domain: "day", reveal: "domain", mapping: () => (run.mapNext === "meet" ? "meet" : run.mapNext !== "map" && run.session ? "pick" : "map"), pick: "home", play: () => (run.session ? "pick" : "map"), done: "home", map: "home", badges: "home", challenge: "home", settings: "home" };
+const PARENT = { addchild: "children", meet: "home", profile: "home", day: "children", domain: "day", reveal: "domain", mapping: () => (run.mapNext === "meet" || run.mapNext === "profile" ? run.mapNext : run.mapNext !== "map" && run.session ? "pick" : "map"), pick: "home", play: () => (run.session ? "pick" : "map"), done: "home", map: "home", badges: "home", challenge: "home", settings: "home" };
 const parentOf = (n) => (typeof PARENT[n] === "function" ? PARENT[n]() : PARENT[n]);
 let current = null, cleanup = null, guard = false;
 
@@ -168,7 +168,7 @@ SCREENS.children = (v) => {
       <div class="hero-text"><h1 class="logo" dir="ltr">Afternoon</h1><p>עשר דקות של משחק אמיתי אחרי הגן</p></div>
       <div class="hero-tofi"></div></header>
     <section class="panel up">${first
-      ? `<h2>נעים מאוד, אני טופי!</h2><p class="lead">כל יום אמצא לכם משחק קצר שמתאים בדיוק לשלב שלכם. משחקים על השטיח, לא מול המסך, ואני צומח ביחד איתכם.</p>
+      ? `<h2>נעים מאוד, אני טופי!</h2><p class="lead">כל יום אמצא לכם משחק קצר שמתאים לשלב שלכם. משחקים על השטיח, לא מול המסך, ואני צומח ביחד איתכם.</p>
          <button class="btn btn-primary" data-to="addchild">יאללה, מתחילים</button><button class="btn-link" data-x="restore">יש לי גיבוי ממכשיר אחר</button>
          <p class="fine">Afternoon היא כלי להעשרה ולמשחק. היא לא מאבחנת ולא מחליפה ייעוץ מקצועי.</p>`
       : `<h2>מי משחק היום?</h2><div class="kids">${state.children.map((c, i) => `<button class="kid rise" style="--i:${i}" data-id="${esc(c.id)}"><span class="kid-av c${i % 5}">${esc(c.avatar || "🦊")}</span><b>${esc(c.name)}</b><small>${ageText(c)}</small></button>`).join("")}<button class="kid rise" style="--i:${state.children.length}" data-to="addchild"><span class="kid-av plus">+</span><b>הוספה</b><small>ילד או ילדה</small></button></div>`}
@@ -198,7 +198,7 @@ SCREENS.addchild = (v, c) => {
       <span class="lab">חודש ושנת לידה</span>
       <div class="two"><select id="bm" aria-label="חודש לידה"><option value="">חודש</option>${MONTHS.map((m, i) => `<option value="${i + 1}" ${birth.m === i + 1 ? "selected" : ""}>${m}</option>`).join("")}</select><select id="by" aria-label="שנת לידה"><option value="">שנה</option>${[2, 3, 4, 5, 6].map((d) => now.getFullYear() - d).map((y) => `<option value="${y}" ${birth.y === y ? "selected" : ""}>${y}</option>`).join("")}</select></div>
       <p class="err" role="alert"></p>
-      <button class="btn btn-primary">${edit ? "שמירה" : "נכנסים לעולמות"}</button>
+      <button class="btn btn-primary">${edit ? "שמירה" : "ממשיכים"}</button>
       <p class="fine">הפרטים נשמרים רק במכשיר הזה.</p>
     </form>`;
   wire(v);
@@ -218,7 +218,7 @@ SCREENS.addchild = (v, c) => {
     const data = { name, gender, avatar, birth: { y, m } };
     if (edit) Object.assign(state.children.find((x) => x.id === c.id), data);
     else { const n = Object.assign({ id: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }, data); state.children.push(n); state.activeChildId = n.id; }
-    save(); Sound.win(); Party.burst(innerWidth / 2, innerHeight / 2, 90);
+    save(); Sound.good();
     go(edit ? "day" : "meet");
   };
 };
@@ -234,8 +234,7 @@ SCREENS.meet = (v) => {
   const again = q.length < content.worlds.length * 2;
   v.innerHTML = `<header class="hero mid">${landscape("village", 430, 380, { sun: 0.12, flowers: 10, horizon: 200 })}<div class="hero-tofi"></div></header>
     <section class="panel up"><h1>${again ? `ממשיכים להכיר את ${esc(c.name)}` : `נכיר את ${esc(c.name)}`}</h1>
-      <p class="lead">${again ? `נשארו ${q.length === 1 ? "שאלה אחת" : q.length + " שאלות"}.` : "10 שאלות קצרות, 2 מכל עולם. זה לוקח כשתי דקות."} ככה נדע באיזו רמה להתחיל בכל משחק.</p>
-      <ul class="meet-list"><li>בוחרים את המשפט שהכי דומה ל${esc(c.name)} היום</li><li>אין תשובה נכונה, וכל ילד וילדה בקצב שלהם</li><li>הרמה מתעדכנת לבד לפי איך שהולך במשחקים</li></ul>
+      <p class="lead">${again ? `נשארו ${q.length === 1 ? "שאלה אחת" : q.length + " שאלות"}, וככה נדע מאיפה להתחיל.` : "10 שאלות קצרות, כשתי דקות, וככה נדע מאיפה להתחיל."} אין תשובה נכונה, וכל ילד וילדה בקצב שלהם.</p>
       ${m < 36 ? '<p class="note">השאלות נכתבו לגיל 3 ומעלה, אז זה טבעי לגמרי אם הרבה תשובות יהיו ״עוד לא״.</p>' : ""}
       <button class="btn btn-primary">מתחילים להכיר</button><button class="btn-link" data-to="day">אחר כך. קודם נשחק</button></section>`;
   liveTofi($(".hero-tofi", v));
@@ -246,14 +245,12 @@ SCREENS.meet = (v) => {
 SCREENS.profile = (v) => {
   const c = child();
   v.innerHTML = `<div class="top">${backBtn("home")}<h1>נקודת ההתחלה של ${esc(c.name)}</h1></div>
-    <p class="lead center">מכאן יוצאים לשחק. הרמות משתנות לפי איך שהולך לכם.</p>
+    <p class="lead center">לכל משחק יש 5 רמות. מכאן מתחילים, והרמה מתעדכנת לבד לפי איך שהולך.</p>
     ${content.worlds.map((w, i) => {
       const all = abilitiesOf(w, c), known = all.filter((a) => st(c, w, a)), left = all.length - known.length;
-      const avg = known.reduce((n, a) => n + st(c, w, a).level, 0) / (known.length || 1);
-      const line = !known.length ? "עוד לא הכרנו כאן" : avg >= 4 ? "כבר ממש בתוך זה. נחפש אתגרים" : avg >= 2.2 ? "באמצע הדרך, בדיוק הזמן לשחק" : "מתחילים מההתחלה, בכיף ובלי לחץ";
-      return `<section class="prof rise" style="--i:${i};--deep:${THEMES[w.theme].deep};--soft:${THEMES[w.theme].soft}"><h2>${esc(w.description)}</h2><p>${line}</p>
+      return `<section class="prof rise" style="--i:${i};--deep:${THEMES[w.theme].deep};--soft:${THEMES[w.theme].soft}"><h2>${esc(w.description)}</h2>
         ${known.map((a) => { const s = st(c, w, a); return `<div class="prof-row"><span>${gh(a.short)}</span><span class="dots" role="img" aria-label="רמה ${s.level} מתוך 5">${[1, 2, 3, 4, 5].map((l) => `<i class="${l < s.level || isDone(s) ? "on" : l === s.level ? "now" : ""}"></i>`).join("")}</span><b>רמה ${s.level}</b></div>`; }).join("")}
-        ${left ? `<button class="btn-chip" data-w="${w.id}">${left === 1 ? "עוד שאלה אחת" : `עוד ${left} שאלות`} לתמונה מלאה</button>` : ""}</section>`;
+        ${left ? `<button class="btn-link" data-w="${w.id}">${left === 1 ? "עוד שאלה אחת" : `עוד ${left} שאלות`} על העולם הזה</button>` : ""}</section>`;
     }).join("")}
     <p class="fine">זו נקודת התחלה למשחק, לא אבחון ולא השוואה לילדים אחרים. אם משהו מעסיק אתכם, דברו עם טיפת חלב, עם רופא הילדים או עם הגננת.</p>
     <div class="prof-cta"><button class="btn btn-primary" data-to="day">בואו נשחק</button></div>`;
@@ -290,7 +287,7 @@ SCREENS.domain = (v) => {
     <div class="domains">${content.worlds.map((w, i) => `<button class="domain rise" style="--i:${i + 1};--deep:${THEMES[w.theme].deep}" data-w="${w.id}">${landscape(w.theme, i === content.worlds.length - 1 ? 440 : 220, 130, { count: 5, id: "d" + i, horizon: 62 })}<span><b>${esc(w.description)}</b><small>${esc(w.verbs)}</small></span></button>`).join("")}</div>`;
   mountScene($(".surprise-t", v), "idle", { box: "105 62 130 145", bloom: bloom(c) });
   wire(v);
-  const pick = (w) => { run.world = w; Sound.whoosh(); go("reveal"); };
+  const pick = (w) => { run.world = w; Sound.whoosh(); visitWorld(w); };
   $$("[data-w]", v).forEach((b) => (b.onclick = () => pick(world(b.dataset.w))));
   $(".surprise", v).onclick = () => {
     // the least-played world this week wins, so the week stays varied
@@ -306,11 +303,13 @@ SCREENS.reveal = (v) => {
     <div class="reveal-text"><p>ברוכים הבאים</p><h1>${esc(w.to)}!</h1><p>כאן חיים כל המשחקים של ${esc(w.description)}</p></div>
     <div class="reveal-tofi"></div><button class="btn btn-primary">בואו נתחיל!</button><div class="iris"></div></div>`;
   liveTofi($(".reveal-tofi", v), "cheer", "60 10 220 200");
-  const t = setTimeout(() => { Sound.win(); Party.rain(50); }, 450);
+  const t = setTimeout(() => { Sound.win(); }, 450);
   $(".btn", v).onclick = () => { Sound.pop(); enterWorld(w); };
   return () => clearTimeout(t);
 };
 
+/* the welcome scene greets the family once per world, then we go straight to the cards */
+const visitWorld = (w) => (logOf(child()).some((x) => x.w === w.id) ? enterWorld(w) : go("reveal"));
 function enterWorld(w) { run.world = w; newSession(); go("pick"); }
 
 /* ================= mapping questionnaire ================= */
@@ -334,7 +333,7 @@ SCREENS.mapping = (v) => {
     if (el) el.classList.add("chosen");
     $$("button", v).forEach((b) => (b.disabled = true));
     Sound.marimba(440 * Math.pow(2, i / 12), 0, 0.3); buzz(12);
-    timer = setTimeout(() => { if (run.mapQueue.length) go("mapping", null, true); else if (single) { run.ability = a; run.swap = 0; Sound.good(); go("play"); } else { Sound.win(); Party.rain(60); go(run.mapNext === "map" ? "map" : "profile"); } }, 330);
+    timer = setTimeout(() => { if (run.mapQueue.length) go("mapping", null, true); else if (single) { run.ability = a; run.swap = 0; Sound.good(); go("play"); } else { Sound.win(); go(run.mapNext === "map" ? "map" : "profile"); } }, 330);
   };
   $$(".answer", v).forEach((b) => (b.onclick = () => answer(a.question.answers[+b.dataset.k].startLevel, b)));
   $("[data-x=skip]", v).onclick = () => answer(1);
@@ -352,9 +351,11 @@ function newSession() {
 function pickPair() {
   const c = child(), w = run.world, S = run.session, all = abilitiesOf(w, c), open = openAbilities(c, w);
   if (S.pair) return S.pair.map((id) => abilityById(w, id));
+  const early = !logOf(c).length;
   const free = (l) => l.filter((a) => !S.played.includes(a.id) && !S.rejected.includes(a.id));
   const known = all.filter((a) => st(c, w, a));
   let pool = shuffle(free(open).filter((a) => !isDone(st(c, w, a)))).concat(shuffle(free(open).filter((a) => isDone(st(c, w, a)))), free(known), free(all));
+  if (early) pool.sort((a, b) => !st(c, w, a) - !st(c, w, b));
   pool = pool.filter((a, i) => pool.indexOf(a) === i).slice(0, 2);
   if (!pool.length) { S.rejected = []; pool = shuffle(open).slice(0, 2); }
   S.pair = pool.map((a) => a.id);
@@ -390,7 +391,7 @@ SCREENS.pick = (v) => {
     <div class="picks n${pair.length}">${pair.map((a, i) => {
       const s = st(c, w, a), rep = s ? s.successes + 1 : 1;
       return `<button class="pcard" style="--i:${i}"><span class="pc-in"><span class="pc-back"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="17"/>${Array.from({ length: 12 }, (_, k) => `<path d="M50 25v-9" transform="rotate(${k * 30} 50 50)"/>`).join("")}</svg></span>
-        <span class="pc-front"><span class="pc-scene"></span><b>${gh(a.short)}</b><small>${!s ? "משחק חדש!" : isDone(s) ? "סבב כיף, כבר הושלם" : `רמה ${s.level}`}</small>${s && !isDone(s) && rep === SUCCESSES_TO_ADVANCE ? "<em>הצלחה אחת ועולים רמה!</em>" : ""}</span></span></button>`;
+        <span class="pc-front"><span class="pc-scene"></span><b>${gh(a.short)}</b><small>${!s ? "משחק חדש!" : isDone(s) ? "סבב כיף, כבר הושלם" : `רמה ${s.level}`}</small>${s && !isDone(s) && rep === SUCCESSES_TO_ADVANCE ? `<em>${s.level >= 5 ? "הצלחה אחת והמדבקה שלכם!" : "הצלחה אחת ועולים רמה!"}</em>` : ""}</span></span></button>`;
     }).join("")}</div><div class="pick-acts"><button class="btn-pill" data-x="no">לא בא לנו, קלפים אחרים</button><button class="btn-pill" data-x="enough">מספיק להיום</button></div><div class="pick-tofi"></div></div>`;
   liveTofi($(".pick-tofi", v));
   wire(v);
@@ -428,16 +429,15 @@ SCREENS.play = (v) => {
   v.innerHTML = `<header class="stage" style="--deep:${T.deep}">${landscape(w.theme, 340, 300, { sun: sunNow(), count: 6, horizon: 178, flowers: 5, id: "play", sunX: 0.56 })}<div class="stage-scene"></div>
       <div class="top clear">${backBtn(S ? "pick" : "map")}${S ? sunTrack(S.played.length, S.total) : ""}<button class="btn-pill" data-x="notnow">לא עכשיו</button></div></header>
     <section class="panel up play" style="--deep:${T.deep};--soft:${T.soft};--accent:${T.accent}">
-      <p class="lvl"><span class="dots">${[1, 2, 3, 4, 5].map((l) => `<i class="${s.completedLevels.includes(l) ? "on" : l === s.level ? "now" : ""}"></i>`).join("")}</span>${done ? "סבב כיף" : `רמה ${s.level}`}</p>
       <h1>${gh(x.name)}</h1>
       ${a.skill ? `<button class="goal" data-x="info"><b>מתרגלים: ${gh(a.skill)}</b><span>${gh(a.helps)}</span></button>` : ""}
       ${x.gist ? `<p class="gist">${gh(x.gist)}</p>` : ""}
+      <div class="target"><b>${done ? "סבב כיף, את זה כבר השלמתם" : `ברמה ${s.level}, ${g("{הוא מנסה|היא מנסה}")}`}</b><p>${gh(level.text)}</p></div>
       <div class="need"><b>מביאים:</b>${x.items.map((t) => `<span>${gh(t)}</span>`).join("")}</div>
       ${safety ? `<p class="safe"><b>בטיחות:</b> ${safety}</p>` : ""}
       <ol class="steps">${x.steps.map((t, i) => `<li class="rise" style="--i:${i}">${gh(t)}</li>`).join("")}</ol>
       <p class="say-t">משפט פתיחה, אפשר לקרוא בקול:</p>
       <div class="say"><p>${gh(x.say)}</p><button class="say-btn round" aria-label="להקריא בקול" ${Voice.he ? "" : "hidden"}><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/></svg></button></div>
-      <div class="target"><b>${done ? "את זה כבר השלמתם" : `ברמה ${s.level}, ${g("{הוא מנסה|היא מנסה}")}`}</b><p>${gh(level.text)}</p></div>
       ${video ? '<button class="helper watch"><span>▶️</span><b>ככה זה נראה</b></button>' : ""}
       <details class="tip"><summary>קשה? יש לנו טריק</summary><p>${gh(a.tip)}</p></details>
       <div class="playlinks">${a.game.variants.length > 1 ? '<button class="btn-chip swap">אותו משחק, רעיון אחר</button>' : ""}</div>
@@ -447,7 +447,7 @@ SCREENS.play = (v) => {
   wire(v);
   $(".say-btn", v).onclick = () => Voice.say(g(x.say));
   const info = $("[data-x=info]", v);
-  if (info) info.onclick = () => openSheet(`<h2 class="sheet-title">למה זה טוב?</h2><p><b>${gh(a.skill || a.name)}</b></p><p>${gh(a.why)}</p>${a.helps ? `<p>${gh(a.helps)}</p>` : ""}<p class="fine">Afternoon היא כלי להעשרה ולמשחק, לא לאבחון. אם משהו בהתפתחות מעסיק אתכם, דברו עם טיפת חלב, עם רופא הילדים או עם הגננת.</p>`);
+  if (info) info.onclick = () => openSheet(`<h2 class="sheet-title">למה זה טוב?</h2><p><b>${gh(a.skill || a.name)}</b></p><p>${gh(a.why)}</p>${a.helps ? `<p>${gh(a.helps)}</p>` : ""}`);
   const on = (q, f) => { const b = $(q, v); if (b) b.onclick = f; };
   on(".swap", () => { run.swap++; run.count = {}; Sound.whoosh(); go("play", null, true); });
   on(".tool", () => openTool(tool, a.game.category));
@@ -546,9 +546,9 @@ function showStickers(list, next) {
 function celebrate(a, r, grew, next, oops) {
   const c = child(), b = badgeOf(a), o = $("#overlay"), left = SUCCESSES_TO_ADVANCE - st(c, run.world, a).successes;
   const M = {
-    badge: ["מדבקה חדשה!", "כל חמש הרמות מאחוריכם"],
+    badge: ["מדבקה חדשה!", "השלמתם את כל המשחק הזה"],
     level: [`עולים לרמה ${r.level + 1}!`, `בפעם הבאה: ${g((a.levels[r.level] || a.levels[4]).text)}`],
-    step: [r.result === "clear" ? "איזה יופי!" : "בדרך הנכונה!", left === 1 ? "עוד הצלחה אחת ועולים רמה" : `עוד ${left} הצלחות ועולים רמה`],
+    step: [r.result === "clear" ? "איזה יופי!" : "בדרך הנכונה!", left === 1 ? (st(c, run.world, a).level >= 5 ? "עוד הצלחה אחת והמדבקה שלכם" : "עוד הצלחה אחת ועולים רמה") : `עוד ${left} הצלחות ועולים רמה`],
     replay: ["זה היה כיף!", "משחק שכבר מכירים הוא הכי נעים"],
     again: ["עצם הניסיון שווה הכול", "ככה בדיוק לומדים. ננסה שוב בפעם אחרת"],
     support: ["בואו ננסה עוד פעם, ובקלות", g(a.tip)],
@@ -572,7 +572,7 @@ function celebrate(a, r, grew, next, oops) {
 }
 const shareBadge = (b) => {
   const w = world(b.worldId);
-  Share.open({ theme: w.theme, icon: b.icon, kicker: "מדבקה חדשה באוסף!", title: b.name, text: "חמש רמות של משחק, על השטיח בסלון.", bloom: bloom(child()), invite: `השלמנו היום את "${b.name}" ב־Afternoon: משחקים קצרים לבית, לגיל 3 עד 4.` });
+  Share.open({ theme: w.theme, icon: b.icon, kicker: "מדבקה חדשה באוסף!", title: b.name, text: "משחקים ביחד, על השטיח בסלון.", bloom: bloom(child()), invite: `השלמנו היום את "${b.name}" ב־Afternoon: משחקים קצרים לבית, לגיל 3 עד 4.` });
 };
 
 /* ================= sunset ================= */
@@ -644,21 +644,20 @@ SCREENS.home = (v) => {
   if (!c) return go("children", null, true);
   if (!c.gender) return go("addchild", c, true);
   run.session = null;
-  const days = playedDays(c), today = days.has(dayKey()), ch = weekChallenge();
+  const days = playedDays(c), today = days.has(dayKey());
   v.innerHTML = `<header class="hero mid">${landscape("village", 430, 400, { sun: today ? 0.75 : 0.2, flowers: 8 + Math.min(20, days.size * 2), horizon: 215 })}
       <button class="who" data-to="children" title="החלפת ילד או ילדה"><span>${esc(c.avatar || "🦊")}</span>${esc(c.name)}</button><div class="hero-tofi"></div></header>
     <section class="panel up"><h1>${today ? "שיחקתם היום. נתראה מחר!" : "מוכנים לשחק?"}</h1>${weekRow(c)}
       <button class="btn ${today ? "btn-soft" : "btn-primary"}" data-to="day">${today ? "בכל זאת, עוד משחק אחד" : "מתחילים את אחר הצהריים"}</button>
-      <button class="btn-link" data-to="${metAll(c) ? "profile" : "meet"}">${metAll(c) ? `נקודת ההתחלה של ${esc(c.name)}` : `להכיר את ${esc(c.name)} ב־2 דקות`}</button>
+      ${metAll(c) ? `<button class="btn-link" data-to="profile">נקודת ההתחלה של ${esc(c.name)}</button>` : ""}
       <h2>העולמות של ${esc(c.name)}</h2>
       <div class="worlds">${content.worlds.map((w, i) => {
         const p = worldPct(c, w), fresh = unmapped(c, w).length === abilitiesOf(w, c).length;
-        return `<article class="world rise" style="--i:${i};--deep:${THEMES[w.theme].deep}"><button class="world-go" data-w="${w.id}">${landscape(w.theme, 430, 210, { id: "w" + i, count: 7, sun: 0.1 + i * 0.09, flowers: Math.round(p / 6), horizon: 100 })}<span class="world-t"><b>${esc(w.name)}</b><small>${esc(w.description)}</small></span></button><div class="world-b"><div class="bar"><i style="width:${p}%"></i></div><span>${fresh ? "חדש!" : p + "%"}</span><button class="btn-chip" data-m="${w.id}">למפה</button></div></article>`;
-      }).join("")}</div>
-      <button class="promo" data-to="challenge"><span>${ch.icon}</span><span><small>אתגר השבוע</small><b>${esc(ch.title)}</b></span></button></section>`;
+        return `<article class="world rise" style="--i:${i};--deep:${THEMES[w.theme].deep}"><button class="world-go" data-w="${w.id}">${landscape(w.theme, 430, 210, { id: "w" + i, count: 7, sun: 0.1 + i * 0.09, flowers: Math.round(p / 6), horizon: 100 })}<span class="world-t"><b>${esc(w.name)}</b><small>${esc(w.description)}</small></span></button><div class="world-b">${p ? `<div class="bar"><i style="width:${p}%"></i></div><span>${p}%</span>` : `<span class="grow">${fresh ? "חדש!" : "מוכן למשחק"}</span>`}<button class="btn-chip" data-m="${w.id}">למפה</button></div></article>`;
+      }).join("")}</div></section>`;
   liveTofi($(".hero-tofi", v));
   wire(v);
-  $$("[data-w]", v).forEach((b) => (b.onclick = () => { Sound.pop(); run.world = world(b.dataset.w); go("reveal"); }));
+  $$("[data-w]", v).forEach((b) => (b.onclick = () => { Sound.pop(); run.world = world(b.dataset.w); visitWorld(run.world); }));
   $$("[data-m]", v).forEach((b) => (b.onclick = () => { Sound.tap(); run.world = world(b.dataset.m); go("map"); }));
 };
 
