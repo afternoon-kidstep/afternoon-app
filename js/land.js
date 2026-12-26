@@ -140,7 +140,7 @@ function landscape(theme, w, h, o = {}) {
   const base = o.horizon || h * 0.52, props = themeProps(theme), r = rng(o.seed || 77), mid = h - base, u = w / 430, card = h < w * 0.62;
   const sx = w * (o.sunX || 0.24), sy = lerp(o.sunTop || base * 0.36, base * 1.0, sun), sr = w * (o.sunR || 0.072);
   const lines = [[-8, 0.05], [mid * 0.1, 0.05], [mid * 0.27, 0.035], [mid * 0.5, 0.025]].map(([y, a], i) => crest(w, base + y, h * a * (h > 700 ? 0.8 : 1), [11, 29, 53, 91][i], EDGES[theme][i]));
-  const list = PLACES[w <= 220 ? "mini" : card ? "wide" : "scene"].slice(0, o.count || 8), paper = theme === "studio";
+  const list = PLACES[w <= 220 ? "mini" : card ? "wide" : "scene"].slice(0, o.count === undefined ? 8 : o.count), paper = theme === "studio";
   const way = [[0.45, 1, 0.005], [0.6, 2, 0.013], [0.4, 3, 0.03]].map(([x, l, k]) => [x * w, lines[l].at(x * w) + (T === THEMES.studio || theme === "words" ? 0 : 0.5), k * w]).concat([[0.56 * w, h + 4, 0.12 * w]]);
   const layer = (i) => {
     const c = lines[i], here = list.map((s, k) => [s, k]).filter(([s]) => s[1] === i);
@@ -158,11 +158,11 @@ function landscape(theme, w, h, o = {}) {
       <radialGradient id="g${id}"><stop offset="0" stop-color="#fff3c4" stop-opacity=".95"/><stop offset=".38" stop-color="#ffe29a" stop-opacity=".46"/><stop offset="1" stop-color="#ffe29a" stop-opacity="0"/></radialGradient>
       ${[1, 2, 3].map((i) => `<linearGradient id="h${i}${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${tint(mix(T.hills[i], "#fff2c0", 0.24))}"/><stop offset=".45" stop-color="${tint(T.hills[i])}"/><stop offset="1" stop-color="${tint(mix(T.hills[i], T.deep, i * 0.1))}"/></linearGradient>`).join("")}
     </defs>
-    <rect y="${-h}" width="${w}" height="${h + 1}" fill="${top}"/><rect width="${w}" height="${(base + 40).toFixed(0)}" fill="url(#s${id})"/>
+    <rect x="-80" y="${-h}" width="${w + 160}" height="${h + 1}" fill="${top}"/><rect x="-80" width="${w + 160}" height="${(base + 40).toFixed(0)}" fill="url(#s${id})"/>
     ${stars ? `<path d="${stars}" stroke="#fff8dc" stroke-width="${2.600 * u}" stroke-linecap="round" opacity="${(night * 0.85).toFixed(2)}"/>` : ""}
     <g class="sun"><circle cx="${sx}" cy="${sy}" r="${sr * 3.9}" fill="url(#g${id})"/><circle cx="${sx}" cy="${sy}" r="${sr * 1.420}" fill="#fff0b8" opacity=".38"/><circle cx="${sx}" cy="${sy}" r="${sr}" fill="${mix("#ffe08a", "#ff9a5c", sun)}"/></g>
     ${h > 500 ? "" : cloud(w * (w <= 220 && theme === "words" ? 0.5 : 0.72), base * 0.36, 0.78 * u, 0.85, 0, theme === "words")}${cloud(w * 0.1, base * 0.66, 0.5 * u, 0.6, 1)}${card ? "" : cloud(w * 0.93, base * 0.62, 0.52 * u, 0.6, 2, theme === "words")}
-    ${theme === "riddles" || theme === "studio" || theme === "words" ? backdrop(theme, w, base, u, lines[0], tint, sun, 21) + layer(0) : layer(0) + backdrop(theme, w, base, u, lines[0], tint, sun, 21)}
+    ${theme === "riddles" || theme === "studio" || theme === "words" ? (o.plain && theme === "studio" ? "" : backdrop(theme, w, base, u, lines[0], tint, sun, 21)) + layer(0) : layer(0) + (o.plain && theme === "village" ? "" : backdrop(theme, w, base, u, lines[0], tint, sun, 21))}
     ${layer(1)}${layer(2)}${layer(3)}
     ${Array.from({ length: o.flowers || 0 }, (_, i) => { let x = 0.04 + 0.92 * r(); const y = 0.62 + 0.34 * r(); return `<g transform="translate(${(w * x).toFixed(0)},${(base + mid * y).toFixed(0)}) scale(${((0.62 + y * 0.45 + r() * 0.3) * u).toFixed(2)})">${flower(FLOWERS[i % 5], i)}</g>`; }).join("")}
     ${theme === "riddles" ? Array.from({ length: card ? 4 : 9 }, () => `<circle class="glow" cx="${(r() * w).toFixed(0)}" cy="${(base + mid * r() * 0.8).toFixed(0)}" r="${(3.500 * u).toFixed(1)}" fill="#ffe08a" opacity=".6" style="animation-delay:${-(r() * 3).toFixed(1)}s"/>`).join("") : ""}

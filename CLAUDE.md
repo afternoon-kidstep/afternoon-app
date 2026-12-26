@@ -33,6 +33,7 @@ Each of these full sentences is shown as its own button — the parent picks the
 
 - Child gender is written as tokens: `{male|female}`, e.g. `{קופץ|קופצת}`. Never use slashes. Parents are addressed in plural.
 - A game variant must be a real sensory change (another object, layout or role). Never "imagine this cup is a castle" with nothing visibly different. Use only objects found in almost every home.
+- Children pick a card by its picture. `game.card` (one or two emoji) shows Tofi with that object; without it the acted scene of `game.category` plays. Inside one age window every ability needs a different, truthful picture.
 - `variant.tool` overrides `ability.tool`; `null` hides it. `variant.video = {src, poster}` adds a "ככה זה נראה" button (silent mp4, 4:5, 9-11 seconds, under 900 KB).
 - Every variant needs a `gist`: one plain sentence on who does what and what the fun is. Steps name who acts ("אתם..." / "{הילד|הילדה}..."). Test: a tired parent reads once and can start.
 - `skill` + `helps` say what is practised and where it helps in daily life. Careful wording, no promises.

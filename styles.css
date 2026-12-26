@@ -46,7 +46,6 @@ svg { display: block; }
 @keyframes pop { 0% { transform: scale(0); } 100% { transform: none; } }
 @keyframes jelly { 0% { transform: scale(0.6, 1.3); } 35% { transform: scale(1.25, 0.8); } 60% { transform: scale(0.92, 1.1); } 100% { transform: none; } }
 @keyframes sway { 0%, 100% { transform: rotate(-1.8deg); } 50% { transform: rotate(1.8deg); } }
-@keyframes drift { from { transform: translateX(-3%); } to { transform: translateX(4%); } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 @keyframes glow { 0%, 100% { opacity: 0.2; } 50% { opacity: 0.45; } }
@@ -55,7 +54,7 @@ svg { display: block; }
 .up { animation: up 0.6s var(--out) backwards; }
 .jelly { animation: jelly 0.5s var(--out); }
 .sway { transform-box: fill-box; transform-origin: 50% 100%; animation: sway 5s ease-in-out infinite; }
-.cloud { animation: drift 26s ease-in-out infinite alternate; }
+/* clouds stay still: on dense phone screens Chrome drags the sky along with an animated cloud */
 /* small cards stay still: many scenes on one screen, and the eye needs one hero */
 .domain .land *, .world .land *, #around .land * { animation: none; }
 .bob { transform-box: fill-box; animation: bob 4s ease-in-out infinite; }
@@ -448,3 +447,13 @@ h1:focus { outline: 0; }
 @media (max-width: 350px) { .kids { grid-template-columns: 1fr 1fr; } .stickers { grid-template-columns: repeat(3, 1fr); } .btn-chip { padding: 0 11px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 @media (max-height: 620px) { .hero.tall .hero-text { top: calc(14px + var(--safe-t)); } .hero.tall .hero-text p { margin-top: 2px; color: #fff; text-shadow: 0 2px 6px rgba(40, 70, 45, 0.75); } }
+/* the two cards lead; everything around them is quiet */
+.pickscreen::after { content: ""; position: absolute; inset: 0; background: var(--sky); opacity: 0.4; } .pickscreen > :not(.land) { z-index: 1; }
+.full.pickscreen { min-height: max(100vh, 480px); min-height: max(100dvh, 480px); }
+.pickscreen .pick-title { padding-top: calc(86px + var(--safe-t)); } .pickscreen:not(.dark) .pick-title h1 { color: #4b2b1d; text-shadow: none; }
+.pickscreen .pick-title h1 { font-size: 29px; line-height: 1.2; text-wrap: balance; }
+.pickscreen .picks { gap: 12px; padding: 18px 14px; } .pickscreen .pcard { width: calc(50% - 6px); max-width: 230px; aspect-ratio: 0.78; } .pickscreen .pcard:nth-child(n) { rotate: none; translate: none; }
+.pickscreen .pc-front { padding: 0; } .pickscreen .pc-scene { height: 68%; border-radius: 0; background: linear-gradient(var(--soft) 80%, var(--ground) 80%); display: grid; place-items: end center; } .pickscreen .pc-scene svg { width: 100%; height: 100%; }
+.pickscreen .pc-front b { margin: auto; padding: 0 8px; font-size: 20px; font-weight: 800; }
+.pickscreen .pick-acts { padding: 0 16px calc(34px + var(--safe-b)); flex-wrap: nowrap; } .btn-pill.quiet { background: rgba(255, 250, 238, 0.55); color: #55301f; box-shadow: none; font-weight: 600; }
+.full > .land .glow { animation: none; } /* same Chrome issue as the clouds, on full-height scenes */

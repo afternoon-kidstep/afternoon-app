@@ -67,7 +67,7 @@ const Ticker = {
       if (!it.el.isConnected) return Ticker.items.delete(it);
       const dt = clamp((now - it.last) / 1000, 0, 0.05);
       it.last = now;
-      if (it.el.getClientRects().length === 0) return;
+      if (it.hold || it.el.getClientRects().length === 0) return;
       it.time = (it.time || 0) + dt;
       it.fn(it.time, dt);
     });

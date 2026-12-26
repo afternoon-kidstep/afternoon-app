@@ -699,6 +699,21 @@ const SCENES = {
       s.rig("tofi", { x: 170, y: hop(f, 26), sq: 0.13 * pulse(t, 7, 0.28) - air * 0.05 + thud(t, 7.8, 0.14), rh: xy(xy([46, -26], [58, -86 + Math.sin(t * 14) * 8], wave), [54, -76], air), lh: xy([-46, -26], [-54, -76], air), look: [lk, 0], open: Math.max(wave * 0.6, air * 0.9), smile: 1, lean: wave * -4 + lk * 4, ears: Math.abs(lk) * 6 });
     },
   },
+  /* a game with no acted scene of its own: Tofi proudly shows the thing you play with (game.card in content.json) */
+  show: {
+    dur: 5,
+    still: 0.9,
+    svg: (o) => {
+      const list = Array.from(new Intl.Segmenter("he", { granularity: "grapheme" }).segment(o.card || "🎈"), (x) => x.segment), pair = list.length > 1;
+      return tofiMarkup() + `<ellipse data-p="sh" cx="0" cy="0" rx="${pair ? 62 : 42}" ry="7" fill="#3a2a20" opacity=".14"/>` + P("thing", list.map((e, i) => `<text x="${pair ? (i ? 45 : -26) : 0}" text-anchor="middle" font-size="${pair ? (i ? 56 : 84) : 104}">${e}</text>`).join(""));
+    },
+    run(t, s) {
+      const nudge = thud(t, 1.9, 0.16) + thud(t, 4.2, 0.12), up = hop(ramp(t, 1.35, 1.9), 34) + hop(ramp(t, 3.7, 4.2), 24), wave = cyc(t, 5, 5) * 5;
+      s.put("thing", 236, 176 - up, cyc(t, 5, 2) * 4, [1 + nudge * 0.6, 1 - nudge]);
+      s.put("sh", 236, G, 0, 1 - up / 90);
+      s.rig("tofi", party(t, 2.1, 3.5, 2, 30, { x: 86, rh: [58, -58 + wave], lh: [-46, -26], lean: 5, look: [0.9, -0.1 - up / 60], open: 0.35 + up / 70, smile: 1, ears: 6 }));
+    },
+  },
   cheer: {
     dur: 2,
     still: 0.45,

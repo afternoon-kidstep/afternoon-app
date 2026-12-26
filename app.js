@@ -347,7 +347,7 @@ SCREENS.mapping = (v) => {
     <h1 class="q">${gh(a.question.text)}</h1><p class="lead">בחרו את המשפט שהכי מתאר את ${esc(c.name)}</p>
     <div class="answers">${a.question.answers.map((x, k) => `<button class="answer rise" style="--i:${k}" data-k="${k}">${gh(x.text)}</button>`).join("")}</div>
     <div class="rowlinks">${i ? '<button class="btn-link" data-x="prev">לשאלה הקודמת</button>' : ""}<button class="btn-link" data-x="skip">עוד לא יצא לנו לבדוק</button></div>`;
-  mountScene($(".qscene", v), a.game.category, { theme: w.theme });
+  actGame($(".qscene", v), a, { theme: w.theme });
   wire(v);
   let timer;
   const born = performance.now(), ready = () => performance.now() - born > 420; // a second tap must not answer the next question
@@ -407,24 +407,28 @@ function enoughForToday() {
 const sunTrack = (n, total) => `<div class="suntrack" role="img" aria-label="משחק ${Math.min(n + 1, total)} מתוך ${total}">${Array.from({ length: total }, (_, i) => `<i class="${i < n ? "on" : i === n ? "now" : ""}"></i>`).join("")}</div>`;
 const sunNow = () => { const s = run.session; return s ? clamp(0.15 + (s.played.length / s.total) * 0.75, 0, 0.92) : 0.2; };
 
+/* children choose by the picture, so it must promise the right game */
+const actGame = (host, a, o) => mountScene(host, a.game.card ? "show" : a.game.category, Object.assign({ card: a.game.card }, o));
+
 SCREENS.pick = (v) => {
   const c = child(), w = run.world, S = run.session;
   if (!S) return go("home", null, true);
-  const pair = pickPair(), timers = [];
-  v.innerHTML = `<div class="full">${landscape(w.theme, 430, 900, { sun: sunNow(), flowers: 12, horizon: 430, fit: "xMidYMid slice", id: "pick", sunX: 0.17, sunTop: 210 })}
+  const pair = pickPair(), timers = [], stages = [], T = THEMES[w.theme];
+  v.innerHTML = `<div class="full pickscreen ${w.theme === "riddles" ? "dark" : ""}" style="--soft:${T.soft};--sky:${T.sky[0]};--ground:${T.hills[0]}">${landscape(w.theme, 430, 900, { sun: sunNow(), flowers: 0, count: 0, plain: true, horizon: 430, fit: "xMidYMid slice", id: "pick", sunX: 0.17, sunTop: 210 })}
     <div class="top clear">${backBtn("home")}${sunTrack(S.played.length, S.total)}</div>
-    <div class="pick-title"><h1>${S.played.length ? "ומה עכשיו?" : "ההפתעה שלכם להיום!"}</h1><p>${pair.length > 1 ? `${esc(c.name)} ${g("{בוחר|בוחרת}")} קלף. ההחלטה ${g("{שלו|שלה}")}!` : "לחצו על הקלף"}</p></div>
+    <div class="pick-title"><h1>${pair.length > 1 ? `${esc(c.name)}, איזה קלף בוחרים?` : `${esc(c.name)}, הקלף שלך מחכה!`}</h1></div>
     <div class="picks n${pair.length}">${pair.map((a, i) => {
-      const s = st(c, w, a), rep = s ? s.successes + 1 : 1;
       return `<button class="pcard" style="--i:${i}"><span class="pc-in"><span class="pc-back"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="17"/>${Array.from({ length: 12 }, (_, k) => `<path d="M50 25v-9" transform="rotate(${k * 30} 50 50)"/>`).join("")}</svg></span>
-        <span class="pc-front"><span class="pc-scene"></span><b>${gh(a.short)}</b><small>${!s ? "משחק חדש!" : isDone(s) ? "סבב כיף, כבר הושלם" : `רמה ${s.level}`}</small>${s && !isDone(s) && rep === SUCCESSES_TO_ADVANCE ? `<em>${s.level >= 5 ? "הצלחה אחת והמדבקה שלכם!" : "הצלחה אחת ועולים רמה!"}</em>` : ""}</span></span></button>`;
-    }).join("")}</div><div class="pick-acts"><button class="btn-pill" data-x="no">לא בא לנו, קלפים אחרים</button><button class="btn-pill" data-x="enough">מספיק להיום</button></div><div class="pick-tofi"></div></div>`;
-  liveTofi($(".pick-tofi", v));
+        <span class="pc-front"><span class="pc-scene"></span><b>${gh(a.short)}</b></span></span></button>`;
+    }).join("")}</div><div class="pick-acts"><button class="btn-pill" data-x="no">קלפים אחרים</button><button class="btn-pill quiet" data-x="enough">מספיק להיום</button></div></div>`;
   wire(v);
   const cards = $$(".pcard", v);
   cards.forEach((el, i) => {
     timers.push(setTimeout(() => {
-      mountScene($(".pc-scene", el), pair[i].game.category, { theme: w.theme, box: "20 14 316 216" });
+      stages[i] = actGame($(".pc-scene", el), pair[i], { theme: w.theme, box: "20 -6 316 236" });
+      const sc = stages[i].scene, it = stages[i].item, d = sc.dur || 4;
+      it.time = sc.still || d * 0.4; it.until = it.time + d; it.hold = i > 0;
+      if (i) stages[i].tick(it.time, 0.016); // the waiting card shows its picture, it just does not move yet
       el.classList.add("open");
       Sound.whoosh(); Sound.note(500 + i * 160, 0.15, 0.3, "sine", 0.2);
     }, REDUCED_MOTION ? 0 : 750 + i * 420));
@@ -438,9 +442,17 @@ SCREENS.pick = (v) => {
       timers.push(setTimeout(() => choose(pair[i]), REDUCED_MOTION ? 80 : 780));
     };
   });
+  // each picture plays once, one after the other, and then both rest while the child decides
+  let turn = 0;
+  const relay = setInterval(() => {
+    const now = stages[turn];
+    if (stages.length < 2 || !now || now.item.time < now.item.until) return;
+    now.item.hold = true;
+    if (turn) clearInterval(relay); else { turn = 1; stages[1].item.hold = false; }
+  }, 120);
   $("[data-x=no]", v).onclick = () => { S.rejected.push(...pair.map((a) => a.id)); S.pair = null; Sound.whoosh(); go("pick", null, true); };
   $("[data-x=enough]", v).onclick = enoughForToday;
-  return () => timers.forEach(clearTimeout);
+  return () => { timers.forEach(clearTimeout); clearInterval(relay); };
 };
 
 /* ================= play ================= */
@@ -468,7 +480,7 @@ SCREENS.play = (v) => {
       <details class="tip"><summary>קשה? יש לנו טריק</summary><p>${gh(a.tip)}</p></details>
       <div class="playlinks">${a.game.variants.length > 1 ? '<button class="btn-chip swap">אותו משחק, רעיון אחר</button>' : ""}</div>
     </section><div class="cta ${tool ? "duo" : ""}">${tool ? `<button class="helper tool"><span aria-hidden="true">${TOOL_ICONS[tool.type] || "✨"}</span><b>${gh(tool.label || TOOL_NAMES[tool.type])}</b></button>` : ""}<button class="btn btn-primary did">עשינו!</button></div>`;
-  const stage = mountScene($(".stage-scene", v), a.game.category, { theme: w.theme, arr });
+  const stage = actGame($(".stage-scene", v), a, { theme: w.theme, arr });
   $(".stage-scene", v).onclick = (e) => { stage.item.time = 0; Sound.boing(); Party.hearts(e.clientX, e.clientY, 4); };
   wire(v);
   $(".say-btn", v).onclick = () => Voice.say(g(x.say));
