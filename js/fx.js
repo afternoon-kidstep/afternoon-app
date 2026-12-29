@@ -56,6 +56,34 @@ const Sound = {
   soft() { [392, 494].forEach((f, i) => this.marimba(f, i * 0.16, 0.2)); },
   win() { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => this.marimba(f, i * 0.105, 0.3)); this.noise(0.2, 0.7, 0.05, 4000, 7000); },
   stop() { this.note(240, 0, 0.3, "square", 0.08, 90); },
+  /* a cartoon creature's throat: a buzzy tone through two moving vowel filters. pitch, f1, f2 are [start, middle, end] in Hz */
+  growl(at, len, pitch, f1, f2, vol = 0.5, wobble = 0) {
+    if (!this.on || !this.init()) return;
+    const c = this.ctx, t = c.currentTime + at, o = c.createOscillator(), g = c.createGain();
+    const path = (param, v) => { param.setValueAtTime(v[0], t); param.linearRampToValueAtTime(v[1], t + len * 0.45); param.linearRampToValueAtTime(v[2], t + len); };
+    o.type = "sawtooth";
+    path(o.frequency, pitch);
+    if (wobble) { const w = c.createOscillator(), d = c.createGain(); w.frequency.value = wobble; d.gain.value = pitch[1] * 0.12; w.connect(d).connect(o.frequency); w.start(t); w.stop(t + len); }
+    [[f1, 1], [f2, 0.55]].forEach(([v, k]) => { const f = c.createBiquadFilter(), a = c.createGain(); f.type = "bandpass"; f.Q.value = 5; path(f.frequency, v); a.gain.value = k; o.connect(f).connect(a).connect(g); });
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + Math.min(0.03, len * 0.2));
+    g.gain.setValueAtTime(vol, t + len * 0.6);
+    g.gain.linearRampToValueAtTime(0, t + len);
+    g.connect(this.out);
+    o.start(t);
+    o.stop(t + len + 0.02);
+  },
+  /* sounds a game film can ask for by name: video.sounds = [[second, name, loudness]] */
+  film: {
+    blink: (S, v) => { S.note(500, 0, 0.09, "sine", 0.3 * v, 800); S.note(600, 0.1, 0.1, "sine", 0.3 * v, 950); },
+    hungry: (S, v) => S.growl(0, 0.8, [165, 190, 265], [330, 560, 420], [880, 1150, 950], 0.8 * v, 8),
+    munch: (S, v) => [0, 0.2, 0.4].forEach((at, i) => { S.growl(at, 0.17, [200 - i * 10, 250 - i * 12, 165], [300, 820, 300], [1500, 1200, 850], 1.3 * v); S.noise(at + 0.09, 0.06, 0.16 * v, 1300, 2200); }),
+    boing: (S, v) => { S.note(260, 0, 0.16, "sine", 0.4 * v, 520); S.note(520, 0.14, 0.24, "sine", 0.32 * v, 390); },
+    yuck: (S, v) => { S.growl(0, 0.5, [310, 260, 185], [760, 560, 430], [1500, 1100, 950], 1.1 * v, 20); [0, 1, 2, 3, 4, 5].forEach((i) => S.noise(0.14 + i * 0.055, 0.035, 0.16 * v, 1000, 600)); S.note(230, 0.5, 0.1, "triangle", 0.3 * v, 420); },
+    pull: (S, v) => { S.noise(0, 0.8, 0.4 * v, 400, 1100); S.note(350, 0.85, 0.09, "sine", 0.45 * v, 750); },
+    blop: (S, v) => S.note(520, 0, 0.15, "sine", 0.4 * v, 260),
+    gulp: (S, v) => { S.note(420, 0, 0.1, "sine", 0.45 * v, 220); S.note(220, 0.1, 0.1, "sine", 0.36 * v, 330); },
+  },
   loop: null,
   music() {
     this.end();

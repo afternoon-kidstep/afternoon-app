@@ -507,27 +507,36 @@ SCREENS.play = (v) => {
 };
 
 const EYES = `<svg class="eyes" viewBox="0 0 64 32" width="44" height="22"><g fill="#fff" stroke="#302a3a" stroke-width="3"><circle cx="16" cy="16" r="14"/><circle cx="48" cy="16" r="14"/></g><g fill="#302a3a"><circle cx="20" cy="12" r="7"/><circle cx="52" cy="12" r="7"/></g><g fill="#fff"><circle cx="18" cy="9.500" r="2.200"/><circle cx="50" cy="9.500" r="2.200"/></g></svg>`;
-/* a short silent film of the real game opens the card. variant.video = { src, poster, captions: [[second, text]] } in content.json.
+/* a short silent film of the real game opens the card. variant.video = { src, poster, captions: [[second, text]], sounds: [[second, name, loudness]] } in content.json.
    captions are app text, so they stay sharp and can be reworded without editing the film */
 function filmMarkup(clip, name) {
-  return `<div class="film-box"><video src="${esc(clip.src)}" poster="${esc(clip.poster)}" muted playsinline preload="auto" aria-label="סרטון קצר: ${esc(g(name))}"></video><p class="film-cap" aria-live="off"></p><button class="film-again" aria-label="לנגן את הסרטון שוב"><i aria-hidden="true">▶</i><b>שוב</b></button></div>`;
+  return `<div class="film-box"><video src="${esc(clip.src)}" poster="${esc(clip.poster)}" muted playsinline preload="auto" aria-label="סרטון קצר: ${esc(g(name))}"></video><p class="film-cap" aria-live="off"></p><button class="film-again" aria-label="לנגן את הסרטון שוב"><i aria-hidden="true">▶</i><b>שוב</b></button>${clip.sounds ? '<button class="film-snd" aria-label="צלילים"></button>' : ""}</div>`;
 }
 function startFilm(box, clip, fail) {
   const vid = $("video", box), cap = $(".film-cap", box), caps = clip.captions || [];
-  let left = 2, last = "", over = false;
+  const cues = clip.sounds || [], snd = $(".film-snd", box);
+  let left = 2, last = "", over = false, heard = -1;
   const tick = () => {
     if (!vid.isConnected) return clearInterval(poll);
+    // the film itself is silent, so it may start by itself; its sounds are played by the app, in step with the picture
+    const now = vid.currentTime;
+    if (now < heard) heard = -1;
+    if (!vid.paused && Sound.on && Sound.init() && Sound.ctx.state === "running") cues.forEach(([t, n, k]) => { if (t > heard && t <= now && now - t < 0.3 && Sound.film[n]) Sound.film[n](Sound, (k || 1) * (left === 1 ? 0.65 : 1)); });
+    heard = now;
     const c = caps.filter((x) => x[0] <= vid.currentTime + 0.05).pop(), t = over && clip.end ? clip.end : c ? c[1] : "";
     if (t !== last) { last = t; cap.textContent = t; cap.classList.remove("pop"); void cap.offsetWidth; cap.classList.add("pop"); }
   };
-  const poll = setInterval(tick, 90), idle = (y) => box.classList.toggle("idle", y);
+  const poll = setInterval(tick, 40), idle = (y) => box.classList.toggle("idle", y);
   const play = () => { const p = vid.play(); if (p) p.catch(() => idle(true)); };
   vid.muted = true;
   vid.onplay = () => { over = false; idle(false); };
   vid.onpause = () => idle(true);
   vid.onended = () => { if (--left > 0) play(); else { over = true; idle(true); } };
   vid.onerror = () => { clearInterval(poll); fail(); };
-  $(".film-box", box).onclick = () => { if (vid.paused) { left = Math.max(left, 1); play(); } else vid.pause(); };
+  const face = () => { if (snd) { snd.textContent = Sound.on ? "🔊" : "🔇"; snd.setAttribute("aria-pressed", Sound.on); } };
+  if (snd) snd.onclick = (e) => { e.stopPropagation(); state.settings.sound = Sound.on = !Sound.on; save(); face(); Sound.pop(); };
+  face();
+  $(".film-box", box).onclick = () => { if (vid.paused) { if (over) { left = 1; heard = -1; } play(); } else vid.pause(); };
   tick();
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) idle(true); else play();
 }
