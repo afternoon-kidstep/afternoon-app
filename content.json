@@ -9083,8 +9083,8 @@
           "say": "אוי, המפלצת רעבה! היום היא אוכלת רק אדום. מה ניתן לה?",
           "gist": "סל הכביסה הוא מפלצת שאוכלת רק צבע אחד, ואתם הקול שלה. {הילד זורק|הילדה זורקת} לסל בגדים. צבע לא נכון? צועקים ״פיכסה!״ וצוחקים.",
           "video": {
-           "src": "assets/clips/laundry-monster.mp4",
-           "poster": "assets/clips/laundry-monster.jpg",
+           "src": "assets/clips/laundry-monster-2.mp4",
+           "poster": "assets/clips/laundry-monster-2.jpg",
            "captions": [
             [
              0,
@@ -9099,7 +9099,11 @@
              "צבע אחר? צועקים: פיכסה!"
             ],
             [
-             6.9,
+             5.6,
+             "ומוציאים אותו מהסל"
+            ],
+            [
+             6.97,
              "עוד אדום? נם נם נם!"
             ]
            ],
