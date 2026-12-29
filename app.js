@@ -464,7 +464,8 @@ SCREENS.play = (v) => {
   const arr = /עיגול|מעגל/.test(words) ? "circle" : /ריבוע|מרובע/.test(words) ? "square" : "row";
   const safety = [ageMonths(c) < 36 ? "מתחת לגיל 3, בלי חלקים קטנים ותמיד לידכם." : "", a.safety ? gh(a.safety) : ""].filter(Boolean).join(" ");
   const tool = x.tool === undefined ? a.tool : x.tool, video = x.video || null;
-  v.innerHTML = `<header class="stage" style="--deep:${T.deep}">${landscape(w.theme, 340, 300, { sun: sunNow(), count: 6, horizon: 178, flowers: 5, id: "play", sunX: 0.56 })}<div class="stage-scene"></div>
+  const scenery = `${landscape(w.theme, 340, 300, { sun: sunNow(), count: 6, horizon: 178, flowers: 5, id: "play", sunX: 0.56 })}<div class="stage-scene"></div>`;
+  v.innerHTML = `<header class="stage ${video ? "film" : ""}" style="--deep:${T.deep}">${video ? filmMarkup(video, x.name) : scenery}
       <div class="top clear">${backBtn(S ? "pick" : "map")}${S ? sunTrack(S.played.length, S.total) : ""}<button class="btn-pill" data-x="notnow">לא עכשיו</button></div></header>
     <section class="panel up play" style="--deep:${T.deep};--soft:${T.soft};--accent:${T.accent}">
       <h1>${gh(x.name)}</h1>
@@ -476,12 +477,16 @@ SCREENS.play = (v) => {
       <ol class="steps">${x.steps.map((t, i) => `<li class="rise" style="--i:${i}">${gh(t)}</li>`).join("")}</ol>
       <p class="say-t">משפט פתיחה, אפשר לקרוא בקול:</p>
       <div class="say"><p>${gh(x.say)}</p><button class="say-btn round" aria-label="להקריא בקול" ${Voice.he ? "" : "hidden"}><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/></svg></button></div>
-      ${video ? '<button class="helper watch"><span>▶️</span><b>ככה זה נראה</b></button>' : ""}
       <details class="tip"><summary>קשה? יש לנו טריק</summary><p>${gh(a.tip)}</p></details>
       <div class="playlinks">${a.game.variants.length > 1 ? '<button class="btn-chip swap">אותו משחק, רעיון אחר</button>' : ""}</div>
-    </section><div class="cta ${tool ? "duo" : ""}">${tool ? `<button class="helper tool"><span aria-hidden="true">${TOOL_ICONS[tool.type] || "✨"}</span><b>${gh(tool.label || TOOL_NAMES[tool.type])}</b></button>` : ""}<button class="btn btn-primary did">עשינו!</button></div>`;
-  const stage = actGame($(".stage-scene", v), a, { theme: w.theme, arr });
-  $(".stage-scene", v).onclick = (e) => { stage.item.time = 0; Sound.boing(); Party.hearts(e.clientX, e.clientY, 4); };
+    </section><div class="cta ${tool ? "duo" : ""}">${tool ? `<button class="helper tool"><span aria-hidden="true">${tool.icon === "eyes" ? EYES : TOOL_ICONS[tool.type] || "✨"}</span><b>${gh(tool.label || TOOL_NAMES[tool.type])}</b></button>` : ""}<button class="btn btn-primary did">עשינו!</button></div>`;
+  const act = () => {
+    const stage = actGame($(".stage-scene", v), a, { theme: w.theme, arr });
+    $(".stage-scene", v).onclick = (e) => { stage.item.time = 0; Sound.boing(); Party.hearts(e.clientX, e.clientY, 4); };
+  };
+  // no film, or it cannot be loaded: the drawn scene acts the game instead
+  if (video) startFilm($(".film", v), video, () => { const h = $(".stage", v); h.classList.remove("film"); $(".film-box", h).remove(); h.insertAdjacentHTML("afterbegin", scenery); act(); });
+  else act();
   wire(v);
   $(".say-btn", v).onclick = () => Voice.say(g(x.say));
   const info = $("[data-x=info]", v);
@@ -489,7 +494,6 @@ SCREENS.play = (v) => {
   const on = (q, f) => { const b = $(q, v); if (b) b.onclick = f; };
   on(".swap", () => { run.swap++; run.count = {}; Sound.whoosh(); go("play", null, true); });
   on(".tool", () => openTool(tool, a.game.category));
-  on(".watch", () => openVideo(video, x.name));
   on("[data-x=notnow]", () => {
     const sh = openSheet(`<h2 class="sheet-title">לא עכשיו? הכול בסדר</h2>${S ? '<button class="btn btn-primary" data-k="other">קלף אחר</button>' : ""}<button class="btn btn-soft" data-k="breath">נושמים רגע ביחד</button><button class="btn btn-soft" data-k="stop">${S ? "מספיק להיום" : "חזרה למפה"}</button>`), at = (k, f) => { const b = $(`[data-k=${k}]`, sh); if (b) b.onclick = f; };
     Sound.soft();
@@ -502,14 +506,30 @@ SCREENS.play = (v) => {
   return () => Awake.off();
 };
 
-/* short silent example clip, only on request. variant.video = { src, poster } in content.json */
-function openVideo(clip, name) {
-  const sh = openSheet(`<h2 class="sheet-title">${gh(name)}</h2><video class="clip" src="${esc(clip.src)}" ${clip.poster ? `poster="${esc(clip.poster)}"` : ""} muted playsinline autoplay preload="metadata"></video><button class="btn btn-primary">הבנו, משחקים!</button>`);
-  const vid = $("video", sh);
-  let plays = 0;
-  vid.onended = () => { if (++plays < 2) vid.play(); };
-  vid.onclick = () => { if (vid.paused) vid.play(); else vid.pause(); };
-  $(".btn", sh).onclick = () => closeSheet();
+const EYES = `<svg class="eyes" viewBox="0 0 64 32" width="44" height="22"><g fill="#fff" stroke="#302a3a" stroke-width="3"><circle cx="16" cy="16" r="14"/><circle cx="48" cy="16" r="14"/></g><g fill="#302a3a"><circle cx="20" cy="12" r="7"/><circle cx="52" cy="12" r="7"/></g><g fill="#fff"><circle cx="18" cy="9.500" r="2.200"/><circle cx="50" cy="9.500" r="2.200"/></g></svg>`;
+/* a short silent film of the real game opens the card. variant.video = { src, poster, captions: [[second, text]] } in content.json.
+   captions are app text, so they stay sharp and can be reworded without editing the film */
+function filmMarkup(clip, name) {
+  return `<div class="film-box"><video src="${esc(clip.src)}" poster="${esc(clip.poster)}" muted playsinline preload="auto" aria-label="סרטון קצר: ${esc(g(name))}"></video><p class="film-cap" aria-live="off"></p><button class="film-again" aria-label="לנגן את הסרטון שוב"><i aria-hidden="true">▶</i><b>שוב</b></button></div>`;
+}
+function startFilm(box, clip, fail) {
+  const vid = $("video", box), cap = $(".film-cap", box), caps = clip.captions || [];
+  let left = 2, last = "", over = false;
+  const tick = () => {
+    if (!vid.isConnected) return clearInterval(poll);
+    const c = caps.filter((x) => x[0] <= vid.currentTime + 0.05).pop(), t = over && clip.end ? clip.end : c ? c[1] : "";
+    if (t !== last) { last = t; cap.textContent = t; cap.classList.remove("pop"); void cap.offsetWidth; cap.classList.add("pop"); }
+  };
+  const poll = setInterval(tick, 90), idle = (y) => box.classList.toggle("idle", y);
+  const play = () => { const p = vid.play(); if (p) p.catch(() => idle(true)); };
+  vid.muted = true;
+  vid.onplay = () => { over = false; idle(false); };
+  vid.onpause = () => idle(true);
+  vid.onended = () => { if (--left > 0) play(); else { over = true; idle(true); } };
+  vid.onerror = () => { clearInterval(poll); fail(); };
+  $(".film-box", box).onclick = () => { if (vid.paused) { left = Math.max(left, 1); play(); } else vid.pause(); };
+  tick();
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) idle(true); else play();
 }
 
 function openTool(tool, category) {

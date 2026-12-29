@@ -402,7 +402,6 @@ svg { display: block; }
 .cta.duo { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); gap: 12px; align-items: end; }
 .cta.duo .helper { pointer-events: auto; min-height: 64px; margin: 0; padding: 8px 12px; font-size: 16px; }
 .cta.duo .helper span { font-size: 26px; }
-.watch { width: 100%; margin-top: 4px; }
 .playlinks { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 16px; }
 .btn-pill { min-height: 46px; padding: 0 18px; border-radius: 23px; background: rgba(255, 250, 238, 0.94); color: #6d3320; font-weight: 700; font-size: 16px; box-shadow: 0 3px 0 rgba(60, 30, 20, 0.22); }
 .btn-pill:active { transform: translateY(2px); }
@@ -426,7 +425,6 @@ svg { display: block; }
 .firsts h2 { padding-bottom: 12px; }
 .quotes button { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 12px 16px; border-radius: 18px; background: #fff; text-align: start; } .quotes b { line-height: 1.35; } .quotes small { flex: none; color: var(--muted); font-size: 14px; }
 .map-acts { position: absolute; top: 18px; inset-inline: 12px; z-index: 6; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-.clip { width: 100%; aspect-ratio: 4 / 5; border-radius: 26px; background: #eadfcd; object-fit: cover; }
 h1:focus { outline: 0; }
 .gist { font-size: 19px; font-weight: 600; line-height: 1.42; color: var(--deep); background: var(--soft); border-radius: 20px; padding: 13px 18px 14px; }
 .goal { display: block; width: 100%; text-align: start; margin: -4px 0 12px; line-height: 1.4; font-size: 16px; } .goal b { display: block; color: var(--deep); } .goal span { color: var(--muted); }
@@ -457,3 +455,10 @@ h1:focus { outline: 0; }
 .pickscreen .pc-front b { margin: auto; padding: 0 8px; font-size: 20px; font-weight: 800; }
 .pickscreen .pick-acts { padding: 0 16px calc(34px + var(--safe-b)); flex-wrap: nowrap; } .btn-pill.quiet { background: rgba(255, 250, 238, 0.55); color: #55301f; box-shadow: none; font-weight: 600; }
 .full > .land .glow { animation: none; } /* same Chrome issue as the clouds, on full-height scenes */
+
+
+/* the film of the real game, at the head of the card */
+.s-play .stage.film { height: min(100vw, 430px, 54vh) !important; max-height: none; aspect-ratio: auto; background: #e4dccf; } .film-box { position: absolute; inset: 0; cursor: pointer; } .film-box video { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 42%; }
+.film-cap { position: absolute; z-index: 2; left: 12px; right: 12px; bottom: 44px; width: fit-content; max-width: calc(100% - 24px); margin: 0 auto; padding: 7px 16px 8px; border-radius: 18px; background: #fffaf0; color: var(--ink); font-size: 20px; font-weight: 800; line-height: 1.25; text-align: center; box-shadow: 0 4px 0 rgba(58, 42, 48, 0.16); pointer-events: none; } .film-cap:empty { display: none; } .film-cap.pop { animation: filmcap 0.28s cubic-bezier(0.3, 1.5, 0.5, 1); } @keyframes filmcap { from { transform: scale(0.86); opacity: 0; } }
+.film-again { position: absolute; z-index: 2; left: 14px; bottom: 100px; min-height: 48px; padding: 0 18px 0 16px; border-radius: 24px; background: #fffaf0; color: var(--deep); display: none; align-items: center; gap: 8px; font-size: 18px; box-shadow: 0 4px 0 rgba(58, 42, 48, 0.16); } .film-again i { font-style: normal; font-size: 17px; line-height: 1; } .idle .film-again { display: flex; }
+.helper .eyes { display: block; } @media (max-width: 370px) { .film-cap { font-size: 18.500px; } .film-again { bottom: 92px; } }
