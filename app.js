@@ -510,7 +510,7 @@ const EYES = `<svg class="eyes" viewBox="0 0 64 32" width="44" height="22"><g fi
 /* a short silent film of the real game opens the card. variant.video = { src, poster, captions: [[second, text]], sounds: [[second, name, loudness]] } in content.json.
    captions are app text, so they stay sharp and can be reworded without editing the film */
 function filmMarkup(clip, name) {
-  return `<div class="film-box"><video src="${esc(clip.src)}" poster="${esc(clip.poster)}" muted playsinline preload="auto" aria-label="סרטון קצר: ${esc(g(name))}"></video><p class="film-cap" aria-live="off"></p><button class="film-again" aria-label="לנגן את הסרטון שוב"><i aria-hidden="true">▶</i><b>שוב</b></button>${clip.sounds ? '<button class="film-snd" aria-label="צלילים"></button>' : ""}</div>`;
+  return `<div class="film-box"><video src="${esc(clip.src)}" poster="${esc(clip.poster)}" ${clip.focus ? `style="object-position:${esc(clip.focus)}"` : ""} muted playsinline preload="auto" aria-label="סרטון קצר: ${esc(g(name))}"></video><p class="film-cap" aria-live="off"></p><button class="film-again" aria-label="לנגן את הסרטון שוב"><i aria-hidden="true">▶</i><b>שוב</b></button>${clip.sounds ? '<button class="film-snd" aria-label="צלילים"></button>' : ""}</div>`;
 }
 function startFilm(box, clip, fail) {
   const vid = $("video", box), cap = $(".film-cap", box), caps = clip.captions || [];
@@ -524,7 +524,7 @@ function startFilm(box, clip, fail) {
     if (!vid.paused && Sound.on && Sound.init() && Sound.ctx.state === "running") cues.forEach(([t, n, k]) => { if (t > heard && t <= now && now - t < 0.3 && Sound.film[n]) Sound.film[n](Sound, (k || 1) * (left === 1 ? 0.65 : 1)); });
     heard = now;
     const c = caps.filter((x) => x[0] <= vid.currentTime + 0.05).pop(), t = over && clip.end ? clip.end : c ? c[1] : "";
-    if (t !== last) { last = t; cap.textContent = t; cap.classList.remove("pop"); void cap.offsetWidth; cap.classList.add("pop"); }
+    if (t !== last) { last = t; cap.textContent = g(t); cap.classList.remove("pop"); void cap.offsetWidth; cap.classList.add("pop"); }
   };
   const poll = setInterval(tick, 40), idle = (y) => box.classList.toggle("idle", y);
   const play = () => { const p = vid.play(); if (p) p.catch(() => idle(true)); };
