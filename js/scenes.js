@@ -70,6 +70,23 @@ function leap(p, a, b, h) {
   };
 }
 
+/* a heavy chair whose back is as high as Tofi's shoulder, so a hand can really rest on it */
+const heavyChair = () => `<ellipse cx="258" cy="196" rx="44" ry="6" fill="#3a2a20" opacity=".16"/><g stroke-linecap="round" fill="none"><path d="M238,160 V195 M284,160 V190" stroke="#8f5a33" stroke-width="9"/><path d="M226,120 V195 M294,160 V195" stroke="#b97a45" stroke-width="11"/></g>${rect(219, 151, 82, 14, 7, "#d99a5b")}${rect(219, 151, 82, 5, 2.5, "#efbd84")}${rect(219, 111, 14, 26, 7, "#d99a5b")}`;
+/* Tofi on one leg: the other one is lifted well away from the body */
+function oneLeg(s, { x, y = 0, k, lean = 0, up, a = 0, go1 = 0, b = 0, land = 0 }) {
+  return s.rig("tofi", {
+    x, y, s: k, lean, hi: up * 9, sq: land + 0.05 * go1 - b * 0.1,
+    lh: xy([-54, -52 + a * 32], [-62, -48], up), rh: [54, -52 - a * 32], rhw: s.opts.hold ? [226, 112] : [203, 129], rhk: clamp(up, 0, 1),
+    lf: [lerp(-15, -4, up), a > 0 ? -a * 11 : 0], rf: [lerp(15, 60, up), lerp(a < 0 ? a * 11 : 0, -27, up)], toe: up * -40,
+    look: [a * 0.6 + up * 0.5, 0], open: 0.75 * go1 + up * 0.12, smile: 0.95, brow: up * 0.3, ears: up * 5,
+  });
+}
+function holdAndLift(t, s) {
+  const up = K(t, [[0, 0], [0.7, 0], [1.05, 1, "back"], [3.7, 1], [4, 0], [5.4, 0]]), k = 0.98;
+  // the hand never leaves the chair
+  const h = s.rig("tofi", { x: 132, s: k, lean: -up * 3, hi: up * 9, sq: thud(t, 4, 0.08), lh: xy([-50, -34], [-62, -48], up), rhw: [226, 112], rhk: 1, lf: [lerp(-15, -4, up), 0], rf: [lerp(15, 60, up), up * -27], toe: up * -40, look: [0.4 * up, 0], smile: 0.95, brow: up * 0.3, ears: up * 5, open: 0.1 });
+  s.grip("hand", h.rh, k);
+}
 const SCENES = {
   /* ---------------- יער הקפיצות ---------------- */
   throw: {
@@ -160,6 +177,57 @@ const SCENES = {
         s.put("n" + n, 170 + (n - 2) * 60, 62 - (n === 2 ? 26 : 0), 0, k, k);
       });
     },
+  },
+  /* one leg by a heavy chair. opts.hold: the hand rests on the chair back, otherwise it only stays close to it.
+     The scarf is tied as a tail when stage.tied becomes true */
+  flamingo: {
+    dur: 5.2,
+    still: 2.6, stop: 1.55, go: 4.1,
+    svg: () => {
+      const note = (c) => `<path d="M-5,9 V-13 L11,-17 V5" fill="none" stroke="${c}" stroke-width="4" stroke-linejoin="round"/><ellipse cx="-9" cy="10" rx="6" ry="4.600" fill="${c}"/><ellipse cx="7" cy="6" rx="6" ry="4.600" fill="${c}"/>`;
+      return heavyChair() + ["#ffffff", "#fff3d0", "#ffffff"].map((c, i) => P("m" + i, note(c))).join("") +
+        P("tail", `<path data-p="tailA" fill="none" stroke="#e57386" stroke-width="15"/><path data-p="tailB" fill="none" stroke="#ffe0a3" stroke-width="15" stroke-dasharray="5 11" stroke-dashoffset="-7"/>`) + tofiMarkup() +
+        P("band", `<path d="M-39,-19 C-24,-8 24,-8 39,-19" fill="none" stroke="#e57386" stroke-width="11"/><path d="M-39,-19 C-24,-8 24,-8 39,-19" fill="none" stroke="#ffe0a3" stroke-width="11" stroke-dasharray="5 11" stroke-dashoffset="-7"/>`) + gripDot("hand");
+    },
+    run(t, s) {
+      const stop = 1.55, up = K(t, [[0, 0], [stop, 0], [stop + 0.28, 1, "back"], [4.1, 1], [4.4, 0], [5.2, 0]]);
+      const go1 = t < stop ? 1 - ramp(t, stop - 0.12, stop) : t > 4.4 ? ramp(t, 4.4, 4.6) : 0, q = t < stop ? t : t - 5.2;
+      const a = Math.sin(q * Math.PI * 2.4) * go1, b = Math.abs(Math.sin(q * Math.PI * 2.4)) * go1;
+      const x = 132 + a * 18, y = b * 12, lean = a * 11 - up * 3, k = 0.98;
+      const h = oneLeg(s, { x, y, k, lean, up, a, go1, b, land: thud(t, stop + 0.05, 0.1) * (t < 4.2 ? 1 : 0) });
+      // tied with one small hop of the knot
+      s.knot = clamp((s.knot || 0) + (s.tied ? 1 : -1) * (s.dt || 0.016) * 4, 0, 1);
+      const w = EASE.out(s.knot), hip = G - y - 8 * k - up * 9 * k, f = -a * 14 - 4;
+      s.put("band", x, hip, lean, k, w); s.put("tail", x, hip, lean, k * lerp(0.5, 1, w), w);
+      const d = `M-32,-10 C-46,${-9 + f * 0.4} -52,${6 + f * 0.6} ${-74 + f * 0.3},${2 + f}`;
+      s.attr("tailA", "d", d); s.attr("tailB", "d", d);
+      s.grip("hand", h.rh, k);
+      // the notes float while the music plays, and hang still in the air when it stops
+      const m = t < stop ? t : t < 4.4 ? stop : t - 4.4 + stop;
+      [[62, 74], [106, 34], [196, 40]].forEach(([mx, my], i) => s.put("m" + i, mx + Math.sin(m * 4 + i * 2) * 7, my - Math.sin(m * 5 + i * 1.7) * 9, Math.sin(m * 6 + i) * 12, 1.05, 1 - 0.55 * up));
+    },
+  },
+  /* the other games of the same skill: always holding the chair, as their steps and safety line ask */
+  supported: {
+    dur: 5.4,
+    still: 2.4,
+    svg: () => heavyChair() + tofiMarkup() + gripDot("hand"),
+    run: holdAndLift,
+  },
+  stork: {
+    dur: 5.4,
+    still: 2.4,
+    // a towel rolled into a nest around the feet, with sock eggs on its edge
+    svg: () => heavyChair() + `<path d="M74,199 A58,13 0 0 1 190,199" fill="none" stroke="#5fb0b4" stroke-width="12" stroke-linecap="round"/>` + tofiMarkup() +
+      `<path d="M74,199 A58,14 0 0 0 190,199" fill="none" stroke="#4f9a9a" stroke-width="13" stroke-linecap="round"/><path d="M74,197 A58,14 0 0 0 190,197" fill="none" stroke="#8cc9c9" stroke-width="10" stroke-linecap="round" stroke-dasharray="12 5"/>` +
+      [[88, 203, "#8a74cf"], [108, 209, "#e07a5f"]].map(([x, y, c]) => `<g transform="translate(${x},${y})"><circle r="9" fill="${c}"/><path d="M-6,-4 q6,-5 12,0 M-5,2 q5,-4 10,0" stroke="#fff" stroke-width="1.800" fill="none" opacity=".7"/></g>`).join("") + gripDot("hand"),
+    run: holdAndLift,
+  },
+  ostrich: {
+    dur: 5.4,
+    still: 2.4,
+    svg: () => heavyChair() + [[252, "#e07a5f"], [268, "#8a74cf"], [284, "#4fa560"]].map(([x, c]) => `<path d="M${x - 7},151 v-9 q0,-5 6,-5 h3 q6,0 6,5 v9Z" fill="${c}"/><path d="M${x - 5},141 h10" stroke="#fff" stroke-width="2" opacity=".6"/>`).join("") + tofiMarkup() + gripDot("hand"),
+    run: holdAndLift,
   },
   climb: {
     dur: 6.2,

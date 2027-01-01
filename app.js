@@ -408,7 +408,7 @@ const sunTrack = (n, total) => `<div class="suntrack" role="img" aria-label="מ�
 const sunNow = () => { const s = run.session; return s ? clamp(0.15 + (s.played.length / s.total) * 0.75, 0, 0.92) : 0.2; };
 
 /* children choose by the picture, so it must promise the right game */
-const actGame = (host, a, o) => mountScene(host, a.game.card ? "show" : a.game.category, Object.assign({ card: a.game.card }, o));
+const actGame = (host, a, o) => mountScene(host, a.game.card ? "show" : a.game.scene || a.game.category, Object.assign({ card: a.game.card }, o));
 
 SCREENS.pick = (v) => {
   const c = child(), w = run.world, S = run.session;
@@ -465,35 +465,87 @@ SCREENS.play = (v) => {
   const safety = [ageMonths(c) < 36 ? "מתחת לגיל 3, בלי חלקים קטנים ותמיד לידכם." : "", a.safety ? gh(a.safety) : ""].filter(Boolean).join(" ");
   const tool = x.tool === undefined ? a.tool : x.tool, video = x.video || null;
   const scenery = `${landscape(w.theme, 340, 300, { sun: sunNow(), count: 6, horizon: 178, flowers: 5, id: "play", sunX: 0.56 })}<div class="stage-scene"></div>`;
-  v.innerHTML = `<header class="stage ${video ? "film" : ""}" style="--deep:${T.deep}">${video ? filmMarkup(video, x.name) : scenery}
-      <div class="top clear">${backBtn(S ? "pick" : "map")}${S ? sunTrack(S.played.length, S.total) : ""}<button class="btn-pill" data-x="notnow">לא עכשיו</button></div></header>
-    <section class="panel up play" style="--deep:${T.deep};--soft:${T.soft};--accent:${T.accent}">
-      <h1>${gh(x.name)}</h1>
-      ${a.skill ? `<button class="goal" data-x="info"><b>מתרגלים: ${gh(a.skill)}</b><span>${gh(a.helps)}</span></button>` : ""}
-      ${x.gist ? `<p class="gist">${gh(x.gist)}</p>` : ""}
-      <div class="target"><b>${done ? "סבב כיף, את זה כבר השלמתם" : `ברמה ${s.level}, ${g("{הוא מנסה|היא מנסה}")}`}</b><p>${gh(level.text)}</p></div>
-      <div class="need"><b>מביאים:</b>${x.items.map((t) => `<span>${gh(t)}</span>`).join("")}</div>
-      ${safety ? `<p class="safe"><b>בטיחות:</b> ${safety}</p>` : ""}
-      <ol class="steps">${x.steps.map((t, i) => `<li class="rise" style="--i:${i}">${gh(t)}</li>`).join("")}</ol>
-      <p class="say-t">משפט פתיחה, אפשר לקרוא בקול:</p>
-      <div class="say"><p>${gh(x.say)}</p><button class="say-btn round" aria-label="להקריא בקול" ${Voice.he ? "" : "hidden"}><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/></svg></button></div>
-      <details class="tip"><summary>קשה? יש לנו טריק</summary><p>${gh(a.tip)}</p></details>
-      <div class="playlinks">${a.game.variants.length > 1 ? '<button class="btn-chip swap">אותו משחק, רעיון אחר</button>' : ""}</div>
-    </section><div class="cta ${tool ? "duo" : ""}">${tool ? `<button class="helper tool"><span aria-hidden="true">${tool.icon === "eyes" ? EYES : TOOL_ICONS[tool.type] || "✨"}</span><b>${gh(tool.label || TOOL_NAMES[tool.type])}</b></button>` : ""}<button class="btn btn-primary did">עשינו!</button></div>`;
-  const act = () => {
-    const stage = actGame($(".stage-scene", v), a, { theme: w.theme, arr });
-    $(".stage-scene", v).onclick = (e) => { stage.item.time = 0; Sound.boing(); Party.hearts(e.clientX, e.clientY, 4); };
+  // one plain sentence, one safety line and a line for the child's level. Old content without the new fields still reads well
+  const lead = x.lead || x.gist || x.steps[0], now = (x.now && x.now[s.level - 1]) || level.text;
+  const young = ageMonths(c) < 36 ? "מתחת לגיל 3, בלי חלקים קטנים ותמיד לידכם. " : "", safe = x.safe ? young + gh(x.safe) : safety;
+  const say = `<div class="gp-say"><p><span>אומרים בקול:</span> ״${gh(x.say)}״</p><button class="say-btn" aria-label="להקריא בקול" ${Voice.he ? "" : "hidden"}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/></svg></button></div>`;
+  const need = shelfItems(childItems(x), s.level), ours = adultItems(x, s.level), own = !video && SCENES[x.scene];
+  // the letter in the name plays on the first visit of the day, and only in games that have one
+  const page = (state.page = state.page || { ticked: false, d: "", names: [] }), key = `${a.id}:${a.game.variants.indexOf(x)}`;
+  if (page.d !== dayKey()) { page.d = dayKey(); page.names = []; }
+  const plays = !!x.letter && !video && !page.names.includes(key);
+  const steps = `<ol class="gp-steps">${x.steps.map((t) => `<li>${gh(t)}</li>`).join("")}</ol>`;
+  const chev = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  v.innerHTML = `<article class="gp" style="--deep:${T.deep};--soft:${T.soft};--accent:${T.accent}">
+    <div class="gp-fold ${video ? "" : "peek"}">
+      <header class="gp-pic ${video ? "film" : own ? `live ${x.scene === "stork" ? "nest" : ""}` : ""}">${video ? filmMarkup(video, x.name) : scenery}
+        <svg class="gp-edge" viewBox="0 0 400 30" preserveAspectRatio="none" aria-hidden="true"><path d="M0,31V17C70,3 150,-2 236,6C300,12 350,20 400,13V31Z"/></svg>
+        <div class="top clear">${backBtn(S ? "pick" : "map")}${S ? sunTrack(S.played.length, S.total) : ""}<button class="btn-pill" data-x="notnow">לא עכשיו</button></div></header>
+      <h1 class="gp-title ${plays ? "wait" : ""}">${playTitle(g(x.name), x.letter)}</h1>
+      <p class="gp-lead">${gh(lead)}</p>
+      <dl class="gp-facts"><div><dt>הפעם</dt> <dd>${gh(now)}</dd></div>${safe ? `<div class="gp-safe"><dt>בטיחות</dt> <dd>${safe}</dd></div>` : ""}</dl>
+      ${need.length ? `<div class="shelf" role="group" aria-label="מביאים">${page.ticked ? "" : "<p>מביאים<small>מצאתם? סמנו</small></p>"}${shelfMarkup(need, (t) => g(t))}</div>` : ours.length ? "" : '<p class="gp-none">לא צריך להביא כלום</p>'}
+      ${ours.length ? `<p class="gp-ours"><span>רק אתם מביאים:</span> ${ours.map(gh).join(", ")}</p>` : ""}
+      ${x.prep ? `<p class="gp-ours"><span>מכינים:</span> ${gh(x.prep)}</p>` : ""}
+      ${x.lead ? say : ""}
+    </div>
+    <button class="gp-how" ${video ? 'aria-expanded="false"' : ""} aria-controls="gp-more"><span>איך משחקים</span>${chev}</button>
+    <section id="gp-more" class="gp-more" aria-label="איך משחקים" ${video ? "hidden" : ""}>${x.lead ? "" : say}${steps}</section>
+    <footer class="gp-quiet"><details><summary>קשה? יש טריק</summary><p>${gh(a.tip)}</p></details>${a.game.variants.length > 1 ? '<button class="swap">רעיון אחר</button>' : ""}</footer>
+  </article>
+  <div class="cta gp-cta ${tool ? "duo" : ""}">${tool ? `<button class="tool" aria-label="${esc(TOOL_SHORT[tool.type] || "")}: ${esc(g(tool.label || TOOL_NAMES[tool.type]))}"><span aria-hidden="true">${tool.icon === "eyes" ? EYES : TOOL_LINES[tool.type] || TOOL_ICONS[tool.type] || "✨"}</span><b>${TOOL_SHORT[tool.type] || gh(tool.label)}</b></button>` : ""}<button class="btn btn-primary did">עשינו!</button></div>`;
+  const openHow = (open) => {
+    more.hidden = !open;
+    if (video) how.setAttribute("aria-expanded", open);
+    if (open) done1();
   };
+  const act = () => {
+    const host = $(".stage-scene", v), stage = own ? mountScene(host, x.scene, { box: "34 0 274 240", hold: s.level < 5, label: `טופי מדגים: ${g(a.name)}` }) : actGame(host, a, { theme: w.theme, arr });
+    freezable(host, stage, `טופי מדגים: ${g(a.name)}`, () => {
+      if (!plays || !title.classList.contains("wait")) return;
+      title.classList.remove("wait"); title.classList.add("go"); page.names.push(key); save();
+    });
+    demo = stage;
+  };
+  let demo = null;
+  const title = $(".gp-title", v), how = $(".gp-how", v), more = $("#gp-more", v), done1 = () => $(".gp-cta", v).classList.add("ready");
+  // the opening sentence stands under the shelf only when the picture keeps a good size; otherwise it opens the steps
+  const fit = () => {
+    fitTitle(title); fitShelf(v);
+    const line = $(".gp-say", v), fold = $(".gp-fold", v);
+    if (!x.lead) return;
+    fold.append(line);
+    if (fold.getBoundingClientRect().bottom > innerHeight - $(".did", v).offsetHeight - how.offsetHeight || $(".gp-pic", v).offsetHeight < (video ? 290 : 225)) more.prepend(line);
+  };
+  fit();
+  if (document.fonts) document.fonts.ready.then(fit);
+  addEventListener("resize", fit);
   // no film, or it cannot be loaded: the drawn scene acts the game instead
-  if (video) startFilm($(".film", v), video, () => { const h = $(".stage", v); h.classList.remove("film"); $(".film-box", h).remove(); h.insertAdjacentHTML("afterbegin", scenery); act(); });
+  if (video) startFilm($(".film", v), video, () => { const h = $(".gp-pic", v); h.classList.remove("film"); $(".film-box", h).remove(); h.insertAdjacentHTML("afterbegin", scenery); act(); openHow(true); fit(); }, done1);
   else act();
   wire(v);
   $(".say-btn", v).onclick = () => Voice.say(g(x.say));
-  const info = $("[data-x=info]", v);
-  if (info) info.onclick = () => openSheet(`<h2 class="sheet-title">למה זה טוב?</h2><p><b>${gh(a.skill || a.name)}</b></p><p>${gh(a.why)}</p>${a.helps ? `<p>${gh(a.helps)}</p>` : ""}`);
   const on = (q, f) => { const b = $(q, v); if (b) b.onclick = f; };
   on(".swap", () => { run.swap++; run.count = {}; Sound.whoosh(); go("play", null, true); });
-  on(".tool", () => openTool(tool, a.game.category));
+  $$(".thing", v).forEach((b, i, all) => (b.onclick = () => {
+    const got = b.getAttribute("aria-pressed") !== "true";
+    b.setAttribute("aria-pressed", got); buzz(12);
+    if (got) Sound.marimba([523, 659, 784, 1047, 1175, 1319][Math.min(all.filter((o) => o.getAttribute("aria-pressed") === "true").length - 1, 5)], 0, 0.28); else Sound.tap();
+    if (b.dataset.pic === "scarf" && own && demo) { demo.tied = got; if (demo.item.hold || REDUCED_MOTION) { demo.knot = got ? 1 : 0; demo.tick(demo.t, 0.016); } }
+    if (!page.ticked) { page.ticked = true; save(); const h = $(".shelf small", v); if (h) h.classList.add("off"); }
+  }));
+  on(".gp-how", () => {
+    Sound.tap();
+    if (video && !more.hidden && how.hasAttribute("aria-expanded")) return openHow(false);
+    openHow(true);
+    const dy = Math.min(more.getBoundingClientRect().bottom - $(".did", v).getBoundingClientRect().top + 16, more.getBoundingClientRect().top - how.offsetHeight - 8);
+    if (dy > 0) scrollBy({ top: dy, behavior: REDUCED_MOTION ? "auto" : "smooth" });
+  });
+  // reading the steps counts as being on the way: the last step was reached, or the first one after a scroll
+  const eye = new IntersectionObserver((seen) => seen.forEach((e) => { if (e.isIntersecting && (scrollY > 20 || !e.target.nextElementSibling)) done1(); }), { rootMargin: "0px 0px -100px 0px", threshold: 0.9 });
+  const li = $$(".gp-steps li", v);
+  [li[0], li[li.length - 1]].forEach((el) => eye.observe(el));
+  on(".tool", () => { openTool(tool, a.game.category); done1(); });
   on("[data-x=notnow]", () => {
     const sh = openSheet(`<h2 class="sheet-title">לא עכשיו? הכול בסדר</h2>${S ? '<button class="btn btn-primary" data-k="other">קלף אחר</button>' : ""}<button class="btn btn-soft" data-k="breath">נושמים רגע ביחד</button><button class="btn btn-soft" data-k="stop">${S ? "מספיק להיום" : "חזרה למפה"}</button>`), at = (k, f) => { const b = $(`[data-k=${k}]`, sh); if (b) b.onclick = f; };
     Sound.soft();
@@ -503,7 +555,60 @@ SCREENS.play = (v) => {
   });
   on(".did", () => { Sound.pop(); buzz(20); askHow(a); });
   Awake.on();
-  return () => Awake.off();
+  return () => { eye.disconnect(); removeEventListener("resize", fit); Awake.off(); };
+};
+
+/* the name of the game is set to the full width of the page, like a poster, and one letter in it plays the game.
+   variant.letter = { act: "leg" | "bite" | "pot", at: index of the letter in the name }. It moves once, then rests in character */
+function playTitle(name, letter) {
+  let i = 0;
+  const words = name.split(" ").map((word) => {
+    const out = [...word].map((ch) => { const me = letter && letter.at === i; return `<i class="${me ? `star ${esc(letter.act)}` : ""}" style="--i:${i++}">${esc(ch)}</i>`; }).join("");
+    i++;
+    return `<span class="w">${out}</span>`;
+  }).join(" ");
+  return `<span class="sr">${esc(name)}</span><span class="t ${letter ? `t-${esc(letter.act)}` : ""}" aria-hidden="true">${words}</span>`;
+}
+/* a tap on the picture freezes it, another tap lets it go on. A scene with a freezing point (stop, go) freezes there.
+   Left alone it plays twice and comes to rest, so the page grows quiet by itself */
+function freezable(host, stage, name, rested) {
+  const { scene, item } = stage, d = scene.dur || 4, still = scene.still || d * 0.4, ring = document.createElement("i");
+  let left = 1, want = false, base = 0;
+  ring.className = "ring"; host.append(ring);
+  host.tabIndex = 0; host.setAttribute("role", "button"); host.setAttribute("aria-label", name + ". לחיצה עוצרת או ממשיכה"); host.setAttribute("aria-pressed", "false");
+  const show = () => { host.classList.toggle("frozen", !!(item.hold || want)); host.setAttribute("aria-pressed", !!(item.hold || want)); };
+  const run = item.fn;
+  item.fn = (t, dt) => {
+    run(t, dt);
+    const at = t % d;
+    if (want && at >= still && at < still + 0.3) { want = false; item.hold = true; show(); }
+    if (!want && t - base > d * left + still) { item.hold = true; host.setAttribute("aria-pressed", "true"); if (rested) rested(); }
+  };
+  const flip = () => {
+    if (REDUCED_MOTION) return;
+    Sound.pop(); buzz(12);
+    if (item.hold || want) { want = false; item.hold = false; const t = item.time || 0; if (scene.go) item.time = t - (t % d) + scene.go; base = item.time - (item.time % d); left = 1; }
+    else if (scene.stop) { const t = item.time || 0, at = t % d; if (at < scene.stop || at > still) item.time = t - at + (at > still ? d : 0) + scene.stop; want = true; }
+    else item.hold = true;
+    show();
+  };
+  host.onclick = flip;
+  host.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } };
+}
+function fitTitle(h) {
+  const t = $(".t", h), rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  if (!t) return;
+  t.style.cssText = "font-size:100px;white-space:nowrap;display:inline-block";
+  const size = (h.clientWidth / t.offsetWidth) * 100;
+  t.style.cssText = `font-size:${Math.max(rem * 2.1, Math.min(size * 0.995, rem * 3.7)).toFixed(2)}px`;
+}
+const TOOL_SHORT = { counter: "סופרים", timer: "שעון", cards: "קלפים", music: "מוזיקה", breathe: "נושמים", missing: "מי נעלם?", pattern: "מה בא?", sort: "ממיינים" };
+const line = (d) => `<svg viewBox="0 0 28 28" width="28" height="28">${d}</svg>`;
+const TOOL_LINES = {
+  music: line('<path d="M10.500 21V7.500L22 5v13.500"/><ellipse class="f" cx="7.500" cy="21" rx="3.500" ry="2.800"/><ellipse class="f" cx="19" cy="18.500" rx="3.500" ry="2.800"/>'),
+  cards: line('<rect x="4" y="7.500" width="12" height="16" rx="2.800" transform="rotate(-10 10 15)"/><rect class="p" x="11" y="5" width="12.500" height="16.500" rx="2.800" transform="rotate(9 17 13)"/><circle class="f" cx="17.200" cy="13.200" r="2.300"/>'),
+  timer: line('<circle cx="14" cy="16" r="8.500"/><path d="M14 11.500V16l3 2M11 3.500h6"/>'),
+  counter: line('<path d="M7 7v14M12 7v14M17 7v14M22 7v14M4 18.500 25 9.500"/>'),
 };
 
 const EYES = `<svg class="eyes" viewBox="0 0 64 32" width="44" height="22"><g fill="#fff" stroke="#302a3a" stroke-width="3"><circle cx="16" cy="16" r="14"/><circle cx="48" cy="16" r="14"/></g><g fill="#302a3a"><circle cx="20" cy="12" r="7"/><circle cx="52" cy="12" r="7"/></g><g fill="#fff"><circle cx="18" cy="9.500" r="2.200"/><circle cx="50" cy="9.500" r="2.200"/></g></svg>`;
@@ -512,7 +617,7 @@ const EYES = `<svg class="eyes" viewBox="0 0 64 32" width="44" height="22"><g fi
 function filmMarkup(clip, name) {
   return `<div class="film-box"><video src="${esc(clip.src)}" poster="${esc(clip.poster)}" ${clip.focus ? `style="object-position:${esc(clip.focus)}"` : ""} muted playsinline preload="auto" aria-label="סרטון קצר: ${esc(g(name))}"></video><p class="film-cap" aria-live="off"></p><button class="film-again" aria-label="לנגן את הסרטון שוב"><i aria-hidden="true">▶</i><b>שוב</b></button>${clip.sounds ? '<button class="film-snd" aria-label="צלילים"></button>' : ""}</div>`;
 }
-function startFilm(box, clip, fail) {
+function startFilm(box, clip, fail, ended) {
   const vid = $("video", box), cap = $(".film-cap", box), caps = clip.captions || [];
   const cues = clip.sounds || [], snd = $(".film-snd", box);
   let left = 2, last = "", over = false, heard = -1;
@@ -531,9 +636,9 @@ function startFilm(box, clip, fail) {
   vid.muted = true;
   vid.onplay = () => { over = false; idle(false); };
   vid.onpause = () => idle(true);
-  vid.onended = () => { if (--left > 0) play(); else { over = true; idle(true); } };
+  vid.onended = () => { if (--left > 0) play(); else { over = true; idle(true); if (ended) ended(); } };
   vid.onerror = () => { clearInterval(poll); fail(); };
-  const face = () => { if (snd) { snd.textContent = Sound.on ? "🔊" : "🔇"; snd.setAttribute("aria-pressed", Sound.on); } };
+  const face = () => { if (snd) { snd.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10z${Sound.on ? "M16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11" : "M17 9.500l5 5M22 9.500l-5 5"}"/></svg>`; snd.setAttribute("aria-pressed", Sound.on); } };
   if (snd) snd.onclick = (e) => { e.stopPropagation(); state.settings.sound = Sound.on = !Sound.on; save(); face(); Sound.pop(); };
   face();
   $(".film-box", box).onclick = () => { if (vid.paused) { if (over) { left = 1; heard = -1; } play(); } else vid.pause(); };
@@ -622,7 +727,7 @@ function celebrate(a, r, grew, next, oops) {
   }[r.type];
   const big = r.type === "badge" || r.type === "level", soft = r.type === "again" || r.type === "support";
   o.className = `p-${r.type}${soft ? " soft" : ""}`;
-  o.innerHTML = `<div class="ov-rays"></div><div class="ov-in">${r.type === "badge" ? `<div class="sticker big"><span>${b.icon}</span></div>` : '<div class="ov-tofi"></div>'}<h1>${esc(M[0])}</h1>${r.type === "badge" ? `<h2>${esc(b.name)}</h2>` : ""}<p>${esc(M[1])}</p>${grew ? '<p class="grew">ראיתם? טופי צמח!</p>' : ""}<button class="btn btn-light">ממשיכים</button><div class="ov-links">${r.type === "badge" ? '<button class="btn-link light" data-x="share">לשתף את המדבקה</button>' : !run.session ? '<button class="btn-link light" data-x="again">עוד פעם</button>' : ""}<button class="btn-link light" data-x="oops">אופס, טעיתי</button></div></div>`;
+  o.innerHTML = `<div class="ov-rays"></div><div class="ov-in">${r.type === "badge" ? `<div class="sticker big"><span>${b.icon}</span></div>` : '<div class="ov-tofi"></div>'}<h1>${esc(M[0])}</h1>${r.type === "badge" ? `<h2>${esc(b.name)}</h2>` : ""}<p>${esc(M[1])}</p>${a.skill && !soft ? `<p class="ov-skill">תרגלתם: ${gh(a.skill)}</p>` : ""}${grew ? '<p class="grew">ראיתם? טופי צמח!</p>' : ""}<button class="btn btn-light">ממשיכים</button><div class="ov-links">${r.type === "badge" ? '<button class="btn-link light" data-x="share">לשתף את המדבקה</button>' : !run.session ? '<button class="btn-link light" data-x="again">עוד פעם</button>' : ""}<button class="btn-link light" data-x="oops">אופס, טעיתי</button></div></div>`;
   o.hidden = false; $("#app").inert = true;
   const t = $(".ov-tofi", o);
   if (t) mountScene(t, soft ? "breathe" : "cheer", { bloom: bloom(c), box: soft ? "70 20 200 190" : "60 0 220 210", label: "טופי" });

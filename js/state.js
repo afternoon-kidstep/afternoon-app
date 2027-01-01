@@ -36,7 +36,9 @@ const day = (x) => (typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x) ? x :
 /* Saved data can be old, damaged or pasted from a backup: keep only what has the right shape */
 function sanitize(raw) {
   const s = isObj(raw) ? raw : {};
-  const out = { children: [], activeChildId: null, progress: {}, badges: {}, log: {}, best: {}, challenges: {}, next: {}, quotes: {}, win: {}, settings: { sound: !(isObj(s.settings) && s.settings.sound === false) }, session: null };
+  const out = { children: [], activeChildId: null, progress: {}, badges: {}, log: {}, best: {}, challenges: {}, next: {}, quotes: {}, win: {}, settings: { sound: !(isObj(s.settings) && s.settings.sound === false) }, session: null, page: { ticked: isObj(s.page) && s.page.ticked === true, d: "", names: [] } };
+  // the game page: was anything on the shelf ever ticked, and which names already played today
+  if (isObj(s.page) && day(s.page.d)) { out.page.d = s.page.d; out.page.names = (Array.isArray(s.page.names) ? s.page.names : []).filter((x) => typeof x === "string" && /^[\w-]+:\d+$/.test(x)).slice(0, 60); }
   (Array.isArray(s.children) ? s.children : []).slice(0, 20).forEach((c) => {
     if (!isObj(c) || !okId(c.id) || !text(c.name, 20).trim() || out.children.some((x) => x.id === c.id)) return;
     const k = { id: c.id, name: text(c.name, 20), avatar: text(c.avatar, 8) || "🦊" };
