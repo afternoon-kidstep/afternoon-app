@@ -582,3 +582,6 @@ h1:focus { outline: 0; }
 .gp-pic.live.nest .stage-scene { translate: -50% calc(18.33% - 12px); }
 @media (max-width: 370px) { .gp .film .suntrack { margin-inline: auto 54px; gap: 4px; padding: 6px 7px; } }
 .live .ring { left: 34%; width: 27%; }
+/* no hairline under the picture on fractional pixels */
+.gp-pic:not(.film) { background: var(--bg); } .gp-pic:not(.film) > .land { height: calc(100% - 5px); } .gp-edge { inset-inline: -2px; width: calc(100% + 4px); }
+.gp-pic.live .gp-edge { inset-inline: 0; width: 100%; }

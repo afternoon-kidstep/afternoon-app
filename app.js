@@ -466,8 +466,8 @@ SCREENS.play = (v) => {
   const tool = x.tool === undefined ? a.tool : x.tool, video = x.video || null;
   const scenery = `${landscape(w.theme, 340, 300, { sun: sunNow(), count: 6, horizon: 178, flowers: 5, id: "play", sunX: 0.56 })}<div class="stage-scene"></div>`;
   // one plain sentence, one safety line and a line for the child's level. Old content without the new fields still reads well
-  const lead = x.lead || x.gist || x.steps[0], now = (x.now && x.now[s.level - 1]) || level.text;
-  const young = ageMonths(c) < 36 ? "מתחת לגיל 3, בלי חלקים קטנים ותמיד לידכם. " : "", safe = x.safe ? young + gh(x.safe) : safety;
+  const lead = x.lead || x.gist || x.steps[0], now = (x.now && x.now[s.level - 1]) || (a.brief && a.brief[s.level - 1]) || level.text;
+  const young = ageMonths(c) < 36 ? "מתחת לגיל 3, בלי חלקים קטנים ותמיד לידכם. " : "", safe = x.safe !== undefined ? (young + gh(x.safe)).trim() : safety;
   const say = `<div class="gp-say"><p><span>אומרים בקול:</span> ״${gh(x.say)}״</p><button class="say-btn" aria-label="להקריא בקול" ${Voice.he ? "" : "hidden"}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/></svg></button></div>`;
   const need = shelfItems(childItems(x), s.level), ours = adultItems(x, s.level), own = !video && SCENES[x.scene];
   // the letter in the name plays on the first visit of the day, and only in games that have one

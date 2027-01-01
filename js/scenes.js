@@ -257,7 +257,7 @@ const SCENES = {
   catch: {
     dur: 3.6,
     still: 0.9,
-    svg: () => tofiMarkup() + P("balloon", `<path data-p="tail" d="" stroke="#b9482d" stroke-width="2" fill="none" opacity=".6"/><path d="M0,-32 C22,-32 28,-12 22,4 C17,17 7,25 0,27 C-7,25 -17,17 -22,4 C-28,-12 -22,-32 0,-32Z" fill="#ee7f63"/><path d="M-5,30 L5,30 L0,23Z" fill="#c65d42"/><ellipse cx="-9" cy="-15" rx="5" ry="9" fill="#fff" opacity=".6" transform="rotate(24 -9 -15)"/>`),
+    svg: () => tofiMarkup() + P("balloon", ball(29, "#ee7f63", "#f4c55c")),
     run(t, s) {
       const D = 3.6, c = Math.cos((TAU * t) / D), p = (t % 1.8) / 1.8, hit = Math.max(0, 1 - Math.min(p, 1 - p) / 0.07);
       const bx = 170 + 76 * c, by = 96 - 50 * Math.sin(p * Math.PI), x = 170 + 26 * Math.cos((TAU * t) / D + 0.1);
@@ -269,8 +269,6 @@ const SCENES = {
       const crouch = pulse(p, 0.8, 0.18);
       s.rig("tofi", { x, s: 0.8, y: hop(ramp(p < 0.5 ? p + 1 : p, 0.96, 1.14), 14), sq: crouch * 0.13 - hit * 0.08, walk: 1, lean: c * 5, rh: swat(0, 1), lh: swat(1.8, -1), look: [clamp((bx - x) / 60, -1, 1), clamp((by - 110) / 40, -1, 1)], open: 0.35 + hit * 0.6, smile: 1, brow: crouch * 0.4 });
       s.put("balloon", bx, by, cyc(t, D, 1, Math.PI) * 14, [1 + hit * 0.16, 1 - hit * 0.18]);
-      const k = cyc(t, D, 1) * 5;
-      s.attr("tail", "d", `M0,28 q${4 + k},9 ${-1 + k},17 q-5,8 ${1 + k},15`);
     },
   },
 
