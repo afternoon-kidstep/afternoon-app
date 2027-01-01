@@ -10,13 +10,15 @@ const Tools = {
     let n = ctx.count;
     const best = ctx.best(), goal = tool.goal || 5;
     host.innerHTML = `
-      <p class="tool-sub">${best ? `השיא המשפחתי: <b>${best}</b>` : `המטרה: להגיע ל־${goal}`}</p>
+      <p class="tool-sub">${best ? `השיא המשפחתי: <b>${best}</b>` : "סופרים ביחד כל הצלחה"}</p>
       <button class="count-btn"><span class="count-num">${n}</span><span class="count-hint">לחצו אחרי כל הצלחה</span></button>
-      <div class="count-row">${Array.from({ length: goal }, () => "<i></i>").join("")}</div>
+      <div class="count-row"></div>
       <button class="btn-link" data-x="undo">אופס, אחד פחות</button>`;
     const btn = host.querySelector(".count-btn"), num = host.querySelector(".count-num");
-    const paint = () => { num.textContent = n; ctx.setCount(n); host.querySelectorAll(".count-row i").forEach((d, i) => d.classList.toggle("on", i < n)); };
-    host.querySelectorAll(".count-row i").forEach((d, i) => d.classList.toggle("on", i < n));
+    const paint = () => { num.textContent = n; ctx.setCount(n); dots(); };
+    // a dot for every success. No empty places: at the low levels the goal is smaller, and a gap would read as missing
+    const dots = () => { host.querySelector(".count-row").innerHTML = '<i class="on"></i>'.repeat(Math.min(n, 12)); };
+    dots();
     btn.onclick = () => {
       n++;
       paint();

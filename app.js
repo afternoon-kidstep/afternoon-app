@@ -456,6 +456,8 @@ SCREENS.pick = (v) => {
 };
 
 /* ================= play ================= */
+/* One leaf for each level reached. Never draw the missing ones: it must not read as a score. */
+const LEAF = `<svg viewBox="0 0 13 16"><path d="M6.5 1C11 5 12 9 6.5 15 1 9 2 5 6.5 1Z"/><path class="vein" d="M6.5 5V14"/></svg>`;
 SCREENS.play = (v) => {
   const c = child(), w = run.world, a = run.ability, s = a && st(c, w, a);
   if (!s) return go("home", null, true);
@@ -467,33 +469,39 @@ SCREENS.play = (v) => {
   const scenery = `${landscape(w.theme, 340, 300, { sun: sunNow(), count: 6, horizon: 178, flowers: 5, id: "play", sunX: 0.56 })}<div class="stage-scene"></div>`;
   // one plain sentence, one safety line and a line for the child's level. Old content without the new fields still reads well
   const lead = x.lead || x.gist || x.steps[0], now = (x.now && x.now[s.level - 1]) || (a.brief && a.brief[s.level - 1]) || level.text;
-  const young = ageMonths(c) < 36 ? "מתחת לגיל 3, בלי חלקים קטנים ותמיד לידכם. " : "", safe = x.safe !== undefined ? (young + gh(x.safe)).trim() : safety;
+  const young = ageMonths(c) < 36 ? "מתחת לגיל 3, בלי חלקים קטנים ותמיד לידכם. " : "", safe = x.safe !== undefined ? (young + gh(atLevel(x.safe, s.level))).trim() : safety;
   const say = `<div class="gp-say"><p><span>אומרים בקול:</span> ״${gh(x.say)}״</p><button class="say-btn" aria-label="להקריא בקול" ${Voice.he ? "" : "hidden"}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/></svg></button></div>`;
   const need = shelfItems(childItems(x), s.level), ours = adultItems(x, s.level), own = !video && SCENES[x.scene];
   // the letter in the name plays on the first visit of the day, and only in games that have one
   const page = (state.page = state.page || { ticked: false, d: "", names: [] }), key = `${a.id}:${a.game.variants.indexOf(x)}`;
   if (page.d !== dayKey()) { page.d = dayKey(); page.names = []; }
   const plays = !!x.letter && !video && !page.names.includes(key);
-  const steps = `<ol class="gp-steps">${x.steps.map((t) => `<li>${gh(t)}</li>`).join("")}</ol>`;
+  const steps = `<ol class="gp-steps">${x.steps.map((t) => atLevel(t, s.level)).filter(Boolean).map((t) => `<li>${gh(t)}</li>`).join("")}</ol>`;
   const chev = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
-  v.innerHTML = `<article class="gp" style="--deep:${T.deep};--soft:${T.soft};--accent:${T.accent}">
+  // the page takes a breath of the world's colour, a little deeper with every level. Atmosphere only, it carries no meaning
+  const tint = x.at ? `--bg:${mixHex("#fbf7f0", T.hills[1], 0.02 + s.level * 0.05)};` : "";
+  // the first game after moving up says so, or the changed task looks like a mistake
+  const fresh = s.reps > 0 && !s.successes && !s.struggles && !isDone(s) && s.completedLevels.length > (s.granted || 0);
+  const grows = `<p class="gp-grows">${isDone(s) ? "במשחק הזה יש חמש רמות." : s.level < 5 ? "במשחק הזה יש חמש רמות. אחרי שתי הצלחות המשימה משתנה קצת." : "במשחק הזה יש חמש רמות, וזו האחרונה. אחרי שתי הצלחות מקבלים מדבקה."}</p>`;
+  v.innerHTML = `<article class="gp" style="${tint}--deep:${T.deep};--soft:${T.soft};--accent:${T.accent}">
     <div class="gp-fold ${video ? "" : "peek"}">
       <header class="gp-pic ${video ? "film" : own ? `live ${x.scene === "stork" ? "nest" : ""}` : ""}">${video ? filmMarkup(video, x.name) : scenery}
         <svg class="gp-edge" viewBox="0 0 400 30" preserveAspectRatio="none" aria-hidden="true"><path d="M0,31V17C70,3 150,-2 236,6C300,12 350,20 400,13V31Z"/></svg>
         <div class="top clear">${backBtn(S ? "pick" : "map")}${S ? sunTrack(S.played.length, S.total) : ""}<button class="btn-pill" data-x="notnow">לא עכשיו</button></div></header>
       <h1 class="gp-title ${plays ? "wait" : ""}">${playTitle(g(x.name), x.letter)}</h1>
-      <p class="gp-lead">${gh(lead)}</p>
-      <dl class="gp-facts"><div><dt>הפעם</dt> <dd>${gh(now)}</dd></div>${safe ? `<div class="gp-safe"><dt>בטיחות</dt> <dd>${safe}</dd></div>` : ""}</dl>
+      <p class="gp-level">רמה ${s.level}<span aria-hidden="true">${LEAF.repeat(s.level)}</span>${fresh ? "<em>משהו קצת חדש</em>" : ""}</p>
+      <p class="gp-lead">${x.at ? `${gh(x.open)} <b>${gh(x.at[s.level - 1])}</b>` : gh(lead)}</p>
+      <dl class="gp-facts">${x.at ? "" : `<div><dt>הפעם</dt> <dd>${gh(now)}</dd></div>`}${safe ? `<div class="gp-safe"><dt>בטיחות</dt> <dd>${safe}</dd></div>` : ""}</dl>
       ${need.length ? `<div class="shelf" role="group" aria-label="מביאים">${page.ticked ? "" : "<p>מביאים<small>מצאתם? סמנו</small></p>"}${shelfMarkup(need, (t) => g(t))}</div>` : ours.length ? "" : '<p class="gp-none">לא צריך להביא כלום</p>'}
       ${ours.length ? `<p class="gp-ours"><span>רק אתם מביאים:</span> ${ours.map(gh).join(", ")}</p>` : ""}
       ${x.prep ? `<p class="gp-ours"><span>מכינים:</span> ${gh(x.prep)}</p>` : ""}
       ${x.lead ? say : ""}
     </div>
     <button class="gp-how" ${video ? 'aria-expanded="false"' : ""} aria-controls="gp-more"><span>איך משחקים</span>${chev}</button>
-    <section id="gp-more" class="gp-more" aria-label="איך משחקים" ${video ? "hidden" : ""}>${x.lead ? "" : say}${steps}</section>
+    <section id="gp-more" class="gp-more" aria-label="איך משחקים" ${video ? "hidden" : ""}>${x.lead ? "" : say}${steps}${grows}</section>
     <footer class="gp-quiet"><details><summary>קשה? יש טריק</summary><p>${gh(a.tip)}</p></details>${a.game.variants.length > 1 ? '<button class="swap">רעיון אחר</button>' : ""}</footer>
   </article>
-  <div class="cta gp-cta ${tool ? "duo" : ""}">${tool ? `<button class="tool" aria-label="${esc(TOOL_SHORT[tool.type] || "")}: ${esc(g(tool.label || TOOL_NAMES[tool.type]))}"><span aria-hidden="true">${tool.icon === "eyes" ? EYES : TOOL_LINES[tool.type] || TOOL_ICONS[tool.type] || "✨"}</span><b>${TOOL_SHORT[tool.type] || gh(tool.label)}</b></button>` : ""}<button class="btn btn-primary did">עשינו!</button></div>`;
+  <div class="cta gp-cta ${tool ? "duo" : ""}" style="${tint}">${tool ? `<button class="tool" aria-label="${esc(TOOL_SHORT[tool.type] || "")}: ${esc(g(tool.label || TOOL_NAMES[tool.type]))}"><span aria-hidden="true">${tool.icon === "eyes" ? EYES : TOOL_LINES[tool.type] || TOOL_ICONS[tool.type] || "✨"}</span><b>${TOOL_SHORT[tool.type] || gh(tool.label)}</b></button>` : ""}<button class="btn btn-primary did">עשינו!</button></div>`;
   const openHow = (open) => {
     more.hidden = !open;
     if (video) how.setAttribute("aria-expanded", open);
@@ -719,15 +727,15 @@ function celebrate(a, r, grew, next, oops) {
   const c = child(), b = badgeOf(a), o = $("#overlay"), left = SUCCESSES_TO_ADVANCE - st(c, run.world, a).successes;
   const M = {
     badge: ["מדבקה חדשה!", "השלמתם את כל המשחק הזה"],
-    level: [`עולים לרמה ${r.level + 1}!`, `בפעם הבאה: ${g((a.levels[r.level] || a.levels[4]).text)}`],
-    step: [r.result === "clear" ? "איזה יופי!" : "בדרך הנכונה!", left === 1 ? (st(c, run.world, a).level >= 5 ? "עוד הצלחה אחת והמדבקה שלכם" : "עוד הצלחה אחת ועולים רמה") : `עוד ${left} הצלחות ועולים רמה`],
+    level: ["איזו התקדמות!", `בפעם הבאה ננסה: ${g((a.levels[r.level] || a.levels[4]).text)}`],
+    step: [r.result === "clear" ? "איזה יופי!" : "בדרך הנכונה!", left === 1 ? (st(c, run.world, a).level >= 5 ? "עוד הצלחה אחת והמדבקה שלכם" : "עוד הצלחה אחת, ואז מנסים משהו חדש") : `עוד ${left} הצלחות, ואז מנסים משהו חדש`],
     replay: ["זה היה כיף!", "משחק שכבר מכירים הוא הכי נעים"],
     again: ["עצם הניסיון שווה הכול", "ככה בדיוק לומדים. ננסה שוב בפעם אחרת"],
     support: ["בואו ננסה עוד פעם, ובקלות", g(a.tip)],
   }[r.type];
   const big = r.type === "badge" || r.type === "level", soft = r.type === "again" || r.type === "support";
   o.className = `p-${r.type}${soft ? " soft" : ""}`;
-  o.innerHTML = `<div class="ov-rays"></div><div class="ov-in">${r.type === "badge" ? `<div class="sticker big"><span>${b.icon}</span></div>` : '<div class="ov-tofi"></div>'}<h1>${esc(M[0])}</h1>${r.type === "badge" ? `<h2>${esc(b.name)}</h2>` : ""}<p>${esc(M[1])}</p>${a.skill && !soft ? `<p class="ov-skill">תרגלתם: ${gh(a.skill)}</p>` : ""}${grew ? '<p class="grew">ראיתם? טופי צמח!</p>' : ""}<button class="btn btn-light">ממשיכים</button><div class="ov-links">${r.type === "badge" ? '<button class="btn-link light" data-x="share">לשתף את המדבקה</button>' : !run.session ? '<button class="btn-link light" data-x="again">עוד פעם</button>' : ""}<button class="btn-link light" data-x="oops">אופס, טעיתי</button></div></div>`;
+  o.innerHTML = `<div class="ov-rays"></div><div class="ov-in">${r.type === "badge" ? `<div class="sticker big"><span>${b.icon}</span></div>` : '<div class="ov-tofi"></div>'}<h1>${esc(M[0])}</h1>${r.type === "badge" ? `<h2>${esc(b.name)}</h2>` : ""}${r.type === "level" ? `<p class="gp-level ov-leaves">רמה ${r.level + 1}<span aria-hidden="true">${LEAF.repeat(r.level + 1)}</span></p>` : ""}<p>${esc(M[1])}</p>${a.skill && !soft ? `<p class="ov-skill">תרגלתם: ${gh(a.skill)}</p>` : ""}${grew ? '<p class="grew">ראיתם? טופי צמח!</p>' : ""}<button class="btn btn-light">ממשיכים</button><div class="ov-links">${r.type === "badge" ? '<button class="btn-link light" data-x="share">לשתף את המדבקה</button>' : !run.session ? '<button class="btn-link light" data-x="again">עוד פעם</button>' : ""}<button class="btn-link light" data-x="oops">אופס, טעיתי</button></div></div>`;
   o.hidden = false; $("#app").inert = true;
   const t = $(".ov-tofi", o);
   if (t) mountScene(t, soft ? "breathe" : "cheer", { bloom: bloom(c), box: soft ? "70 20 200 190" : "60 0 220 210", label: "טופי" });

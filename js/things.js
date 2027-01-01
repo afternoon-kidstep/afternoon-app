@@ -72,6 +72,8 @@ function apart(t) {
    this net catches a new item that nobody marked yet */
 const ADULT_ONLY = /להורה|למבוגר|מספריים|סכין|זכוכית|אקדח דבק|דבק חם|גפרור|(^| )נר(ות)?( |$)|תרופ|סיכ(ה|ות)|מחט|בלון|מחורר/;
 const forLevel = (t, level) => { const m = /\s*\(לרמ(?:ה|ות) (\d)(?:-(\d))?\)/.exec(t); return m ? (level >= +m[1] && level <= +(m[2] || m[1]) ? t.replace(m[0], "") : null) : t; };
+/* a step may hold parts for some levels only: "<1-2|text><3|text>". The parent sees just what fits now */
+const atLevel = (t, level) => t.replace(/<(\d)(?:-(\d))?\|([^>]*)>/g, (_, from, to, text) => (level >= +from && level <= +(to || from) ? text : "")).trim();
 const adultItems = (x, level) => x.items.filter((t) => (x.adult || []).includes(t) || ADULT_ONLY.test(t)).map((t) => forLevel(t, level)).filter(Boolean);
 const childItems = (x) => (x.bring || x.items).filter((t) => !(x.adult || []).includes(t) && !ADULT_ONLY.test(t));
 /* what this child needs at this level: an item marked for other levels is left out, and the mark itself is not shown */
